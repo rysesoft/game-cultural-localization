@@ -17,7 +17,7 @@
 | Blind Multi-Family Jury | Three escalating tiers (`J1`, `J2`, `J3`) combining Claude, Gemini, and DeepSeek over strict target only slices |
 | Cost & Token Engine | `--batch` half price queues, Gemini `--flex` with `J3` stall exclusion, prompt cache priming, deduplication, and `pass2_light` routing |
 | Deterministic Gates | Locale rules linter, UI length expansion guard, TextMesh Pro fallback glyph scanner, token parity check, strict YAML export |
-| Quality Verification | `385` automated unit, AST architecture contract, Python 3.15 audit, and live mock HTTP streaming tests |
+| Quality Verification | `390` automated unit, AST architecture contract, Python 3.15 audit, and live mock HTTP streaming tests |
 
 ## The Problem
 
@@ -301,7 +301,7 @@ skills/game-cultural-localization/
     dev/                    verify_architecture.py, py315_audit.py, sync_navigation.py, hook_runner.py
   prompts/                  Native critic and Pass 2 prompts for all 15 locales plus literal.md
   langpack/                 sources.manifest.json and 14 built language packs
-tests/                      385 automated unit, style, Python 3.15 audit and architecture contract tests
+tests/                      390 automated unit, style, Python 3.15 audit and architecture contract tests
 .github/                    CI workflow on Python 3.15, issue and PR templates
 ```
 

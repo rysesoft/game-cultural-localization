@@ -17,7 +17,7 @@
 | Çok Aileli Kör Jüri | Kaynaktan izole kör dilimler üzerinde Claude, Gemini ve DeepSeek modellerinden oluşan 3 yükselen kademe (`J1`, `J2`, `J3`) |
 | Maliyet ve Token Motoru | `--batch` yarı fiyat kuyrukları, `J3` kuyruk korumalı Gemini `--flex`, istem önbellekleme, tekilleştirme ve `pass2_light` yönlendirmesi |
 | Deterministik Kapılar | Dil kuralı denetçisi, arayüz taşma kontrolü, TextMesh Pro yedek zincirli font tarayıcı, yer tutucu eşliği ve katı YAML aktarımı |
-| Kalite Güvencesi | `385` birim, AST mimari sözleşmesi, Python 3.15 denetimi ve sahte HTTP akış testi |
+| Kalite Güvencesi | `390` birim, AST mimari sözleşmesi, Python 3.15 denetimi ve sahte HTTP akış testi |
 
 ## Sorun
 
@@ -301,7 +301,7 @@ skills/game-cultural-localization/
     dev/                    verify_architecture.py, py315_audit.py, sync_navigation.py, hook_runner.py
   prompts/                  15 dilin yerli denetçi ve Pass 2 promptları ile literal.md
   langpack/                 sources.manifest.json ve 14 kurulu dil paketi
-tests/                      385 birim, yazım stili, Python 3.15 denetim ve mimari sözleşme testi
+tests/                      390 birim, yazım stili, Python 3.15 denetim ve mimari sözleşme testi
 .github/                    Python 3.15 CI iş akışı, issue ve PR şablonları
 ```
 

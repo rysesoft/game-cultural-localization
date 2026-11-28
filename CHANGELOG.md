@@ -4,6 +4,8 @@ All notable changes to this plugin are documented here. The version number lives
 
 ## [Unreleased]
 
+- Updated the English and Turkish project pages to reflect the 390 tests verified for 3.4.2.
+
 ## [3.4.2] 2026-11-28
 
 - Rebuilt the Turkish warm-up corpus from the public Godot and Pixelorama sources. Removed project examples and calibration data from the distribution and added a release inventory check.
