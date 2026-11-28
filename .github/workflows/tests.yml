@@ -32,3 +32,13 @@ jobs:
         run: python -m unittest discover tests -v
         env:
           PYTHONUTF8: "1"
+      - name: Build installable plugin
+        if: runner.os == 'Linux'
+        run: python tools/package_plugin.py
+      - name: Attach installable plugin to this run
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-cultural-localization-plugin
+          path: dist/*.zip
+          if-no-files-found: error

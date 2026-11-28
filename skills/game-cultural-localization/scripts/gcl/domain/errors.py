@@ -3,7 +3,7 @@
 __layer__ = "domain"
 __pattern__ = "Domain Exceptions"
 __owns__ = "exit codes, version string and core exception hierarchy"
-__version__ = "3.4.1"
+__version__ = "3.4.2"
 MIN_PYTHON = (3, 15)
 
 EXIT_OK = 0
@@ -13,6 +13,10 @@ EXIT_USAGE = 2
 
 class L10nError(Exception):
     """A usage or input error that ends CLI tools with EXIT_USAGE (2)."""
+
+class InputBudgetExceeded(L10nError):
+    """The next model request would exceed the estimated input allowance."""
+
 
 class ProviderError(L10nError):
     """A provider call failed after retries or hit a non retryable HTTP status."""

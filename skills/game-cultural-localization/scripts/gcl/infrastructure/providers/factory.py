@@ -1,6 +1,7 @@
 """Provider Router, Member and RoleProvider weaving AOP telemetry and fallback."""
 
 import os
+from threading import Lock
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
@@ -8,7 +9,8 @@ from gcl.aspects.call_chain import (
     AspectChain, BudgetTelemetryAspect, FallbackModelAspect, ProceedCall, ThinkingEffortAspect,
 )
 from gcl.aspects.event_bus import BudgetLog, BudgetLogSubscriber, InMemoryEventBus
-from gcl.domain.errors import L10nError, MissingKeyError, ModelNotFoundError
+from gcl.domain.envelope_codec import estimate_tokens
+from gcl.domain.errors import InputBudgetExceeded, L10nError, MissingKeyError, ModelNotFoundError
 from gcl.domain.models import ChatRequest, ChatResult
 from gcl.ports.llm import ProviderCapabilities
 
@@ -80,6 +82,7 @@ class RoleProvider:
         }
 
     def _call_impl(self, req: ChatRequest) -> ChatResult:
+        self.router.reserve_input(req)
         return self._impl.complete(
             req.system, req.user, temperature=req.temperature, max_tokens=req.max_tokens, json_mode=req.json_mode,
         )
@@ -120,6 +123,11 @@ class Router:
 
     def __init__(self, config: ProvidersConfig, **kw: Any) -> None:
         self.config = config
+        self._input_budget = kw.get("input_token_budget")
+        if self._input_budget is not None and (type(self._input_budget) is not int or self._input_budget <= 0):
+            raise L10nError("input_token_budget must be a positive integer")
+        self._input_reserved = 0
+        self._budget_lock = Lock()
         self.dry_run = bool(kw.get("dry_run", False))
         self.batch = bool(kw.get("batch", False))
         self.flex = bool(kw.get("flex", False))
@@ -136,6 +144,19 @@ class Router:
         self.sleep = kw.get("sleep")
         self.notes: list[str] = []
         self._fakes: dict[str, FakeProvider] = {}
+
+    def reserve_input(self, request: ChatRequest) -> None:
+        """Reserve estimated prompt tokens before submitting work to a provider."""
+        if self._input_budget is None:
+            return
+        needed = estimate_tokens(request.system + request.user)
+        with self._budget_lock:
+            if self._input_reserved + needed > self._input_budget:
+                raise InputBudgetExceeded(
+                    f"input token budget {self._input_budget} exceeded for {request.role}, "
+                    f"{self._input_reserved} reserved and next prompt needs about {needed}"
+                )
+            self._input_reserved += needed
 
     def note(self, msg: str) -> None:
         if msg not in self.notes:

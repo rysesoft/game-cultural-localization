@@ -63,7 +63,7 @@ def build_slice(rows: list[Any], context_cols: list[str], source_col: str, skip_
 def verify_no_leak(entries: list[dict[str, Any]], rows: list[Any], source_col: str) -> None:
     """Abort if any entry carries the source column, or a context value equals its own source line or any source sentence.
 
-    A short name is no leak. A speaker such as 'Dorian Crowe' is also the English text of the codex line that names
+    A short name is no leak. A speaker such as 'Avery Finch' is also the English text of the codex line that names
     him, and the target writes the name the same way, so only the row's own line and sentences of more than three
     words count.
     """

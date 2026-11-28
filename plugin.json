@@ -2,13 +2,13 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "game-cultural-localization",
   "displayName": "Game Localization & Culturalization Suite",
-  "version": "3.4.1",
+  "version": "3.4.2",
   "description": "Game localization and culturalization plugin for AI coding agents. 15 languages, blind native ear critique, five voice archetypes, deterministic LQA gates.",
   "logo": "assets/logo.svg",
   "repository": "https://github.com/rysesoft/game-cultural-localization",
   "suggestedPrompts": [
-    "Build the context map of our game first, then localize the next locale with the 4-phase blind native-ear workflow (Phase 0-3)",
-    "Make a blind slice of our Pass 1 strings, run the native-ear critique, and rewrite every flagged entry",
+    "Translate this game's quest table into French. First find where each line appears and ask me about any unclear speakers.",
+    "Review our existing translation for natural dialogue and show me which lines you would change and why.",
     "Run lqa_linter, ui_expansion_checker, and font_glyph_scanner on our localized string tables and fix all errors",
     "Apply my accept and reject decisions and export the final texts into our game's own string tables"
   ],

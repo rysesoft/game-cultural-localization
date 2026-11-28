@@ -44,7 +44,7 @@ def make_tr_corpus(td: Path, with_missing: bool = False, review_false: bool = Tr
         {"en": "Missing", "tr": ""},
         {"en": "Godot Engine", "tr": "Godot Engine"},
         {"en": "X", "tr": "Pencereyi kapatmak için buraya tıklayın lütfen"},
-        {"en": "There is already an item here!", "tr": "Burada zaten bir eşya bulunmaktadır!"},
+        {"en": "This shelf already holds a cup!", "tr": "Bu rafta zaten bir fincan bulunmaktadır!"},
         {"en": "Use {0} now", "tr": "Şimdi kullan"},
         {"en": "Open the map", "tr": "Haritayı aç"},
     ])

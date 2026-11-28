@@ -16,8 +16,8 @@ FLAGS = {"i": re.I, "m": re.M, "x": re.X, "s": re.S}
 
 # Ban-table examples copied from references/<locale>.md §1/§2 ("BAN!" columns). The linter must flag >= 70 % per locale.
 BAN_EXAMPLES = {
-    "tr-TR": ["Sen bunu yapabilirsin.", "Gemi korsanlar tarafından yakıldı.", "Burada zaten bir eşya bulunmaktadır!", "Bu eşya buraya yerleştirilemez.",
-              "Bu alete zaten sahipsin!", "Kondisyonun çok düşük!", "Uyku süresi çok kısa.", "Mevcut siparişi iptal etmeden yükseltme yapamazsın.", "Onarımı gerçekleştir."],
+    "tr-TR": ["Sen bunu yapabilirsin.", "Gemi korsanlar tarafından yakıldı.", "Bu rafta zaten bir fincan bulunmaktadır!", "Bu kutu rafa yerleştirilemez.",
+              "Bu rozete zaten sahipsin!", "Kondisyonun çok düşük!", "Uyku süresi çok kısa.", "Mevcut siparişi iptal etmeden yükseltme yapamazsın.", "Onarımı gerçekleştir."],
     "de-DE": ["Fokussieren", "KONSTRUIEREN", "Vorwärts bewegen", "GEGENSTÄNDE ENTNEHMEN", "Hier befindet sich bereits ein Gegenstand!",
               "Dieser Gegenstand kann hier nicht platziert werden.", "Du besitzt dieses Werkzeug bereits!", "Deine Ausdauer ist zu niedrig!",
               "Gegenstand veräußern", "Halte X im Lager bereit, indem du es baust.", "Speichere, ehe du gehst.", "Ich hege eine Leidenschaft für Motoren."],
@@ -101,7 +101,7 @@ class RuleFileTests(unittest.TestCase):
             "zh-Hant": ["系統設定完成", "解析度"],
             "zh-CN": ["请设置屏幕分辨率", "没问题"],
             "pt-BR": ["Ajude a carregar o caminhão.", "Carregando..."],
-            "tr-TR": ["ISINMA", "ÇIKIŞ", "Bu alet sende zaten var!"],
+            "tr-TR": ["ISINMA", "ÇIKIŞ", "Bu rozet sende var!"],
             "ko-KR": ["{0}을(를) 획득했습니다", "할 수 있습니다"],
             "ja-JP": ["建造できます", "ここには置けない。"],
         }

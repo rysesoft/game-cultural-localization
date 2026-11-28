@@ -147,8 +147,8 @@ class FontContextAndFacadeCapTests(unittest.TestCase):
     def test_facade_line_cap_and_v34_lockstep(self) -> None:
         self.assertEqual(va.MAX_FACADE_LINES, 260)
         plugin = json.loads((lc.SCRIPTS_DIR.parents[2] / "plugin.json").read_text(encoding="utf-8"))
-        self.assertEqual(plugin["version"], "3.4.1")
-        self.assertEqual(lc.__version__, "3.4.1")
+        self.assertEqual(plugin["version"], "3.4.2")
+        self.assertEqual(lc.__version__, "3.4.2")
         for path in sorted(SCRIPTS.glob("*.py")):
             if path.name.endswith(".workflow.py"):
                 continue

@@ -8,11 +8,11 @@ Target feel. **Yaşayan, samimi gündelik Türkçe ve gerçek Türk oyuncu dili*
 |---|---|---|
 | `Sen ... yapabilirsin` / `Senin deponda` | `Yapabilirsin` / `Deponda` | Türkçe pro-drop. Zamir tekrarı İngilizce kokar. |
 | `... tarafından üretildi` / `saldırıya uğradı` | `... üretti` / `... saldırdı` | İngilizce *by* pasifi. Etken kur. |
-| `Burada zaten bir eşya bulunmaktadır!` | `Burası zaten dolu!` / `Burada zaten bir şey var!` | `bulunmaktadır` = resmî yazı. Toast konuşur. |
-| `Bu eşya buraya yerleştirilemez.` | `Bu buraya uymaz.` / `Bunu buraya koyamazsın.` | Edilgen + `-ebil` olumsuz = kullanma kılavuzu. |
-| `Bu alete zaten sahipsin!` | `Bu alet sende zaten var!` | *have/own* kalıbı. İyelik `-de var` ile kurulur. |
+| `Bu rafta zaten bir fincan bulunmaktadır!` | `Rafta boş yer yok!` / `Burada zaten bir şey var!` | `bulunmaktadır` = resmî yazı. Toast konuşur. |
+| `Bu kutu rafa yerleştirilemez.` | `Bu buraya uymaz.` / `Başka bir raf seç.` | Edilgen + `-ebil` olumsuz = kullanma kılavuzu. |
+| `Bu rozete zaten sahipsin!` | `Bu rozet sende var!` | *have/own* kalıbı. İyelik `-de var` ile kurulur. |
 | `Kondisyonun çok düşük!` | `Nefesin tükendi!` / `Enerjin yetmiyor!` (toast) · stat adı. `Dayanıklılık` | `Kondisyon` stat adı olarak da toast olarak da yapay. |
-| `Uyku süresi çok kısa.` | `Bu kadar kısa uyunmaz.` | İsim yığını yerine fiil. |
+| `Uyku süresi çok kısa.` | `Biraz daha dinlen.` | İsim yığını yerine fiil. |
 | `Mevcut siparişi iptal etmeden yükseltme yapamazsın.` | `Önce devam eden siparişi iptal et, sonra yükselt.` | `yükseltme yapmak` yardımcı fiil şişmesi. `yükselt`. |
 | `X'e sahipsin` / `gerçekleştirmek` / `sağlamak` | `X'in var` / `sende X var` · `yapmak` · `halletmek` | `sahip olmak` resmî. `var olmak` ise *to exist* demektir, karşılık DEĞİLDİR. |
 | `İşlem başarıyla tamamlandı.` | `Tamam, oldu!` / `Kaydedildi.` | Sistem jargonu. |

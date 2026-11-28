@@ -298,7 +298,7 @@ class CliTests(unittest.TestCase):
         broken = {"key": "L1", "en": "Uncle Joe worked local systems across decades as a veteran mechanic.",
                   "native": "Joe Amca onlarca yıl yerel sistemlerde çalışmış usta bir tamircidir.",
                   "robot": "Uncle Joe local systems across decades boyunca worked veteran bir mechanic'tir."}
-        fine = {"key": "L2", "en": "Gamma Research Station", "native": "Gamma Araştırma İstasyonu", "robot": "Gamma Research İstasyonu"}
+        fine = {"key": "L2", "en": "Clover Research Garden", "native": "Yonca Araştırma Bahçesi", "robot": "Clover Research Bahçesi"}
         literal = {"key": "L3", "en": "Take your time, kid.", "native": "Acele etme evlat.", "robot": "Al senin zamanını, çocuk."}
         self.assertEqual([ec.mixed_robot(p) for p in (broken, fine, literal)], [True, False, False])
         self.assertEqual([ec.is_short(p) for p in (broken, fine, literal)], [False, True, False])

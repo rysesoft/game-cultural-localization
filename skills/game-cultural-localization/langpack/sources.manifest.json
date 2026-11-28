@@ -2,7 +2,7 @@
   "schema": 1,
   "_comment": "Corpus sources for build_language_pack.py. license_class 'bundle' may ship with the plugin (attribution in LICENSES.md). 'local' is built on the user's machine only, written under langpack/<locale>/local/ (gitignored) and never distributed. URLs were checked on 2026-11-26. sha256 null means not pinned yet, run build_language_pack.py --lock-hashes once to pin. Paired formats (properties, json_nested, openttd, ftl) also need the English file in en_url.",
   "license_classes": {
-    "bundle": "Permissive license (CC0, CC-BY, MIT) or Rysesoft's own translations. May be packed and shipped, with attribution.",
+    "bundle": "Permissive license (CC0, CC-BY, MIT). May be packed and shipped, with attribution.",
     "local": "Copyleft or unclear license (GPL, LGPL, MPL, CC-BY-SA, translation memories). Used on the local machine only, never shipped."
   },
   "sources": [

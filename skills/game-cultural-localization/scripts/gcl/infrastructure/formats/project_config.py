@@ -19,7 +19,7 @@ CONFIG_KEYS: dict[str, Any] = {
     "max_width": (int, float, dict), "expansion": dict, "cjk_cell_width": (int, float),
     "fail_on_warn": bool, "variant": str, "delimiter": str, "ambiguous_wide": bool,
     "forbid_chars": str, "forbid_spaced_hyphen": bool, "strict_whitespace": bool,
-    "context_map": str,
+    "context_map": str, "input_token_budget": int,
 }
 
 

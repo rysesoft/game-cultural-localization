@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass
+from inspect import signature
 from itertools import batched
 from pathlib import Path
 from collections.abc import Sequence
@@ -266,18 +267,17 @@ class LocalizationPipelineBuilder:
         opts = env.opts
         sources = self._h.load_pass2_sources(art.p1, opts.src_field, env.locale, opts.key_field)
         active_verdicts = [v for v in art.res["verdicts"] if v["key"] not in art.jury_dup_to_canon]
+        args = (
+            active_verdicts, sources, env.locale, env.router, opts,
+            env.prompts.p2_system, env.prompts.critic_base, env.prompts.wctx, env.prompts.bctx,
+            env.memo, art.p1.name,
+        )
+        extra = {"item_memo": env.item_memo}
         try:
-            rw = self._h.run_pass2(
-                active_verdicts, sources, env.locale, env.router, opts,
-                env.prompts.p2_system, env.prompts.critic_base, env.prompts.wctx, env.prompts.bctx,
-                env.memo, art.p1.name, item_memo=env.item_memo,
-            )
+            signature(self._h.run_pass2).bind(*args, **extra)
         except TypeError:
-            rw = self._h.run_pass2(
-                active_verdicts, sources, env.locale, env.router, opts,
-                env.prompts.p2_system, env.prompts.critic_base, env.prompts.wctx, env.prompts.bctx,
-                env.memo, art.p1.name,
-            )
+            extra = {}  # Older hooks take only the positional arguments.
+        rw = self._h.run_pass2(*args, **extra)
         rw = expand_pass2_rewrites(rw, art.jury_dup_to_canon, [r["key"] for r in art.p1_rows])
         rpath = env.workdir / f"rewrites_{art.tag}.json"
         rpath.write_text(json.dumps({"locale": env.locale, "source_file": art.p1.name, "verdicts": art.vpath.name, **rw, "notes": env.router.notes}, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -4,7 +4,7 @@ import os
 from collections.abc import Callable, Sequence
 from typing import Any, Protocol, runtime_checkable
 
-from gcl.domain.errors import L10nError, ModelNotFoundError, ProviderError
+from gcl.domain.errors import InputBudgetExceeded, L10nError, ModelNotFoundError, ProviderError
 from gcl.domain.models import ChatRequest, ChatResult
 from gcl.ports.events import EventBus, LLMCallObserved
 
@@ -60,6 +60,8 @@ class BudgetTelemetryAspect:
     def around(self, request: ChatRequest, proceed: ProceedCall) -> ChatResult:
         try:
             res = proceed(request)
+        except InputBudgetExceeded:
+            raise  # No provider submission to record.
         except (ProviderError, L10nError) as exc:
             self._emit(res=None, meta=self._meta_fn(), error=str(exc))
             raise

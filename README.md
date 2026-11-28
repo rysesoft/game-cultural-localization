@@ -2,13 +2,15 @@
 
 **AI translated game text usually reads correct and still sounds translated. This plugin makes it sound native.** Built on a clean six layer Python 3.15 core (`domain`, `ports`, `aspects`, `application`, `infrastructure`, `composition`), it transforms machine drafts and raw translations into natural spoken game copy across 15 locales, backed by a blind three family LLM jury, automated token and cost optimization, and deterministic engine gates. Targeted at Antigravity, Claude Code, Gemini CLI, Cursor, Codex, and standalone LLM pipelines.
 
-[![Release v3.4.1](https://img.shields.io/badge/release-v3.4.1-6f42c1.svg)](./CHANGELOG.md) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Tests 385 passing](https://img.shields.io/badge/tests-385%20passing-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#specification) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#supported-languages) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#specification) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Release v3.4.2](https://img.shields.io/badge/release-v3.4.2-6f42c1.svg)](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.4.2) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Offline tests](https://img.shields.io/badge/tests-offline-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#specification) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#supported-languages) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#specification) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 [Türkçe README](./README_TR.md) | [Architecture Map](./docs/architecture/NAVIGATION.md) | [CLI Reference](./skills/game-cultural-localization/scripts/CLI_REFERENCE.md) | [Methodology](./skills/game-cultural-localization/references/methodology_and_qa.md) | [Changelog](./CHANGELOG.md) | Maintained by [Rysesoft](https://github.com/rysesoft).
 
+**[Download the installable ZIP](https://github.com/rysesoft/game-cultural-localization/releases/download/v3.4.2/game-cultural-localization-3.4.2.zip)** · [Release notes](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.4.2)
+
 ## At a Glance
 
-| Pillar | Specification in v3.4.1 |
+| Pillar | Specification in v3.4.2 |
 |---|---|
 | Core Architecture | 6 layer SOLID, OOP, and AOP core under `skills/game-cultural-localization/scripts/gcl/` with thin CLI facades (`<= 260` lines) |
 | Runtime Requirement | Single target Python 3.15 (`MIN_PYTHON = (3, 15)`), zero third party dependencies, slotted dataclasses, `StrEnum`, `match / case` |
@@ -95,7 +97,7 @@ Version 2.2 replaces the single critic with a jury of three model families and m
 
 ### Turkish language pack
 
-`langpack/tr-TR/` ships with the plugin. Its warm-up corpus holds 7054 lines, about 1400 from the professional Turkish translation of a Rysesoft game and the rest from Godot editor and Pixelorama translations (MIT). Copyleft corpora feed the pack only on the building machine and are never distributed. Calibrated live on 385 pairs using the leak checked English jury view (`CONTEXT_MAP.jury.md`), eight of the nine seats selected the studio translation between 85% and 95% of the time (`gemini-4-carbon` `94.8%`, `gemini-4-neon` `94.6%`, `gemini-4-hydrogen` `94.3%`, `claude-opus-5-5` `92.7%`), while Claude Haiku in J1 scored `83.4%` (`< 0.85`), so reports honestly mark Turkish as `estimated`. Packs for thirteen more locales ship alongside it (`ru-RU`, `de-DE`, `es-ES`, `fr`, `it-IT`, `ja-JP`, `ko-KR`, `lt-LT`, `pl-PL`, `pt-BR`, `pt-PT`, `zh-CN`, `zh-Hant`).
+The Turkish pack contains 5835 MIT licensed examples from the Godot editor and Pixelorama translations. Projects can calibrate the jury against their own professional reference. Source credits are in `langpack/tr-TR/LICENSES.md`.
 
 **Try it without a key.** Every tool runs offline with `--dry-run`. Run this from `skills/game-cultural-localization/` to see the full flow.
 
@@ -132,7 +134,8 @@ This repository follows strict **Semantic Versioning (`MAJOR.MINOR.PATCH`)** wit
 
 | Release | Date | Theme and Key Capabilities |
 |---|---|---|
-| **`3.4.1`** (Current) | 2026-11-28 | Live `--flex` stability (`flex_exclude_roles`), Google `J3` `medium` effort (`-56.6%` stress cost), lenient dynamic TMP font gates, Pass 2 `2/3` recheck + runner-up fallback, `ban_hits` routing |
+| **`3.4.2`** (Current) | 2026-11-28 | Standalone plugin ZIP, public Turkish corpus and an input token allowance for the jury |
+| **`3.4.1`** | 2026-11-28 | Live `--flex` stability (`flex_exclude_roles`), Google `J3` `medium` effort (`-56.6%` stress cost), lenient dynamic TMP font gates, Pass 2 `2/3` recheck + runner-up fallback, `ban_hits` routing |
 | **`3.4.0`** | 2026-11-28 | `100%` SOLID, OOP & AOP extraction of all remaining tools (`gcl/`), immutable verdict aggregates, `RateLimit/Retry/BatchCoalesce` aspects, `<= 260` line CLI facade cap |
 | **`3.3.0`** | 2026-11-28 | Pure native Python 3.15 runtime (`MIN_PYTHON = (3, 15)`), `slots=True` across all `43` dataclasses, `StrEnum`, `match / case`, `itertools.batched`, `compression.zstd`, `InterpreterPoolExecutor`, `py315_audit.py` |
 | **`3.2.0`** | 2026-11-28 | 6 layer `gcl/` architecture (`domain`, `ports`, `aspects`, `application`, `infrastructure`, `composition`), Phase M cost & token optimizations, prompt compaction, `--flex`, `pass2_light`, TM trigram caching |
@@ -156,7 +159,7 @@ Full commit by commit notes live in [CHANGELOG.md](./CHANGELOG.md).
 | Locale | Playbook | Notes |
 |---|---|---|
 | `en` | [en.md](./skills/game-cultural-localization/references/en.md) | Source polish only (placeholder English, concatenation hygiene) |
-| `tr-TR` | [tr-TR.md](./skills/game-cultural-localization/references/tr-TR.md) | Suffix and apostrophe rules for placeholders, built & calibrated language pack |
+| `tr-TR` | [tr-TR.md](./skills/game-cultural-localization/references/tr-TR.md) | Suffix and apostrophe rules for placeholders, public Turkish examples |
 | `de-DE` | [de-DE.md](./skills/game-cultural-localization/references/de-DE.md) | Perfekt vs Präteritum, du/Sie lock, ẞ handling |
 | `fr` | [fr.md](./skills/game-cultural-localization/references/fr.md) | Covers fr-FR, with a fr-CA note for Québec terminology and spacing |
 | `es-ES` | [es-ES.md](./skills/game-cultural-localization/references/es-ES.md) | Peninsular Spanish, tú/usted |
@@ -173,7 +176,7 @@ Full commit by commit notes live in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Why This Is Different
 
-| Capability | Plain MT or LLM prompt | CAT tool AI plugins | This suite (`v3.4.1`) |
+| Capability | Plain MT or LLM prompt | CAT tool AI plugins | This suite (`v3.4.2`) |
 |---|---|---|---|
 | Blind native ear critique (AST + runtime enforced source isolation) | no | no | yes, `BlindContextView` + `make_blind_slice.py` + AST contract check |
 | Native quality measured by a calibrated three family jury | no | no | yes, `jury.py` with `eval_critic.py` calibration |
@@ -196,6 +199,8 @@ Full commit by commit notes live in [CHANGELOG.md](./CHANGELOG.md).
 The five archetypes are A1 Mentor, A2 Hotshot Rival, A3 Rookie, A4 Scientist and A5 Antagonist. UI text uses the locked UI register of the locale instead. With `--dry-run` or `--live` the orchestrator runs Phase 2 as the jury flow described above. Full per phase runbook lives in [methodology_and_qa.md](./skills/game-cultural-localization/references/methodology_and_qa.md).
 
 ## Install
+
+Use the installable ZIP for a new game. Extract it first and run the Antigravity commands below from the parent of the extracted folder. For terminal use the package includes `gcl.py` and a sample table. See the [quick start](distribution/START.md). To build the ZIP from a Git checkout run `python tools/package_plugin.py`. The result is in `dist/`.
 
 The skill folder follows the open [Agent Skills](https://agentskills.io/specification) format, so the same `skills/game-cultural-localization/` directory loads in several tools. Paths below come from each vendor's official documentation.
 
@@ -252,7 +257,7 @@ python scripts/budget_report.py out/budget.jsonl --rows 1666 --project-locales 1
 
 | Item | Value |
 |---|---|
-| Release & Locales | `v3.4.1`, 15 supported locales (`en` + 14 targets), aliases mapped (`de` to `de-DE`, `pt_BR` to `pt-BR`, `zh-TW` and `zh-HK` to `zh-Hant`) |
+| Release & Locales | `v3.4.2`, 15 supported locales (`en` + 14 targets), aliases mapped (`de` to `de-DE`, `pt_BR` to `pt-BR`, `zh-TW` and `zh-HK` to `zh-Hant`) |
 | Input Formats | JSON list, JSON dict, CSV, TSV, Gettext PO (multi line and plural `msgstr`), Unity Localization StringTable `.asset` |
 | Placeholder Styles | `auto`, `unity` (`{0}`, `{name}`, Smart Strings), `unreal` (`{Name}`, `\|hpp`), `godot` (`%s`, `{name}`), `icu` (plural and select), `printf`, `python` |
 | Tag Styles | `tmp` (`<b> <color=> <sprite=> <style=> <link=>`), `html`, `bbcode` (`[b] [color=] [url=]`) |
@@ -279,7 +284,7 @@ Issue types are `translationese`, `register`, `tense`, `regional_leak`, `gender_
 ### File layout
 
 ```text
-plugin.json                 Antigravity manifest (v3.4.1 source of truth)
+plugin.json                 Antigravity manifest (v3.4.2 source of truth)
 README.md, README_TR.md     English and Turkish product documentation
 CHANGELOG.md                Full release log mapped cleanly to CLI tools
 AGENTS.md, CLAUDE.md        AI coding agent onboarding and non-negotiable guardrails
@@ -295,7 +300,7 @@ skills/game-cultural-localization/
     gcl/                    6-layer SOLID + OOP + AOP core (domain, ports, aspects, application, infrastructure, composition)
     dev/                    verify_architecture.py, py315_audit.py, sync_navigation.py, hook_runner.py
   prompts/                  Native critic and Pass 2 prompts for all 15 locales plus literal.md
-  langpack/                 sources.manifest.json and 14 built language packs (tr-TR calibrated on 385 pairs)
+  langpack/                 sources.manifest.json and 14 built language packs
 tests/                      385 automated unit, style, Python 3.15 audit and architecture contract tests
 .github/                    CI workflow on Python 3.15, issue and PR templates
 ```

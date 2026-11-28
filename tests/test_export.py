@@ -192,7 +192,7 @@ def _unity_table(script: str, code: str, values: list) -> str:
 
 
 class AssetTableTests(unittest.TestCase):
-    """A Unity Localization AssetTable holds asset GUIDs, never text (DecalTextures of the first game)."""
+    """A Unity Localization AssetTable holds asset GUIDs, never text (a table of texture assets)."""
 
     GUIDS = ["99f909044abd13e43b187a1e55a4e2c5", "e1e451010f96d0340b693ae60d814d46"]
 

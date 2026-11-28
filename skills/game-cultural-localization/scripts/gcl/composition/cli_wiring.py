@@ -48,7 +48,8 @@ def make_router(args: Any, roles: Sequence[str], budget_default: Path | None = N
     batch = bool(getattr(args, "batch", False))
     flex = bool(getattr(args, "flex", False))
     scenario = FakeScenario.load(Path(args.fake_scenario)) if getattr(args, "fake_scenario", None) else None
-    router = Router(cfg, dry_run=bool(getattr(args, "dry_run", False)), scenario=scenario, budget_log=budget, batch=batch, flex=flex)
+    router = Router(cfg, dry_run=bool(getattr(args, "dry_run", False)), scenario=scenario, budget_log=budget,
+                    batch=batch, flex=flex, input_token_budget=getattr(args, "input_token_budget", None))
     router.require(roles)
     if batch and hasattr(args, "workers"):
         args.workers = max(int(args.workers or 1), BATCH_WORKERS)

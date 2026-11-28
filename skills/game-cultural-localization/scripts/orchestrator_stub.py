@@ -165,6 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--draft-field", default=None, help="Input column that already holds a translation (a machine translation). Pass 1 keeps it, the jury judges it and Pass 2 corrects only the flagged lines")
     ap.add_argument("--no-deliberation", action="store_true", help="Leave J3 disagreements unresolved")
     ap.add_argument("--no-resume", action="store_true", help=f"Ignore the finished model batches kept in <workdir>/{RESUME_FILE} and call every model again")
+    ap.add_argument("--input-token-budget", type=int, help="Maximum cumulative estimated input tokens for this jury invocation")
     ap.add_argument("--no-budget-caps", action="store_true", help="Do not stop at the J2 or J3 escalation cap")
     ap.add_argument("--full-agent-prompt", action="store_true", help="Keep full IDE workflow instructions in API Pass 1 system prompts instead of compacting them")
     ap.add_argument("--rewrite-all-light", action="store_true", help="Send clean [5, 5, 4] verdicts to Pass 2 instead of settling them directly as pass")
@@ -192,22 +193,31 @@ def main() -> int:
     if args.workers < 1:
         raise L10nError("--workers must be 1 or more")
     gate = {k: cfg[k] for k in ("forbid_chars", "forbid_spaced_hyphen", "strict_whitespace", "fail_on_warn") if k in cfg}
+    args.input_token_budget = pick(args.input_token_budget, cfg, "input_token_budget", None)
+    if args.input_token_budget is not None and not (args.dry_run or args.live):
+        raise L10nError("--input-token-budget requires --live or --dry-run")
     if args.dry_run or args.live:
         from llm_tasks import make_router
         workdir = Path(args.workdir)
         args.budget_log = args.budget_log or str(workdir / "budget.jsonl")
         router = make_router(args, ["pass1", "pass2", "roundtrip", "J1", "J2", "J3"])
         cmap_val = args.context_map or cfg.get("context_map")
-        result = run_jury_pipeline(
-            Path(args.input), locale, workdir, router, src_field=src_field, key_field=key_field, ph_style=ph_style, tag_style=tag_style,
-            batch_size=args.batch_size, fonts=[Path(f) for f in args.font], langpack_dir=Path(args.langpack_dir) if args.langpack_dir else None,
-            tm_path=Path(args.tm) if args.tm else None, deliberation=not args.no_deliberation, budget_caps=not args.no_budget_caps,
-            candidates=args.candidates, seed=args.seed, workers=args.workers, context_map=Path(cmap_val) if cmap_val else None,
-            resume=not args.no_resume, gate=gate, draft_field=args.draft_field, lean_prompt=not args.full_agent_prompt,
-            clean_light_pass=not args.rewrite_all_light, tiered_pass2=not args.no_tiered_pass2,
-            unanimous_skip_recheck=not args.always_recheck, tm_shortcircuit=not args.no_tm_shortcircuit,
-            require_juried_context=args.require_juried_context,
-        )
+        from gcl.domain.errors import InputBudgetExceeded
+        try:
+            result = run_jury_pipeline(
+                Path(args.input), locale, workdir, router, src_field=src_field, key_field=key_field, ph_style=ph_style, tag_style=tag_style,
+                batch_size=args.batch_size, fonts=[Path(f) for f in args.font], langpack_dir=Path(args.langpack_dir) if args.langpack_dir else None,
+                tm_path=Path(args.tm) if args.tm else None, deliberation=not args.no_deliberation, budget_caps=not args.no_budget_caps,
+                candidates=args.candidates, seed=args.seed, workers=args.workers, context_map=Path(cmap_val) if cmap_val else None,
+                resume=not args.no_resume, gate=gate, draft_field=args.draft_field, lean_prompt=not args.full_agent_prompt,
+                clean_light_pass=not args.rewrite_all_light, tiered_pass2=not args.no_tiered_pass2,
+                unanimous_skip_recheck=not args.always_recheck, tm_shortcircuit=not args.no_tm_shortcircuit,
+                require_juried_context=args.require_juried_context,
+            )
+        except InputBudgetExceeded as exc:
+            emit_report(str(exc), {"tool": TOOL, "passed": False, "halted": "input_token_budget",
+                                   "reason": str(exc), "exit_code": EXIT_FINDINGS}, args.json, args.output)
+            return EXIT_FINDINGS
         exit_code = EXIT_OK if result["passed"] else EXIT_FINDINGS
         text = "\n".join([f"Orchestrator run (jury flow, {'dry run' if args.dry_run else 'live'}):"] + ["  " + l for l in result["log"]] + [f"  NOTE: {n}" for n in result["notes"]] + [f"  Exit code: {exit_code}"])
         emit_report(text, {"tool": TOOL, "version": __version__, "locale": locale, "workdir": str(args.workdir), **result, "exit_code": exit_code}, args.json, args.output)

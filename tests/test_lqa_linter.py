@@ -188,7 +188,7 @@ class OptionTests(unittest.TestCase):
         def codes(key: str, dst: str, category: str) -> set:
             row = Row(key, "", dst, {"category": category})
             return {f.code for f in lqa_linter.lint_rows([row], rules, lqa_linter.LintOptions(locale="tr-TR", check_untranslated=False))}
-        report = "Galaktik Federasyon desteğinizden memnuniyet duymaktadır."
+        report = "Belediye desteğinizden memnuniyet duymaktadır."
         self.assertIn("TR-MAKTADIR", codes("TIP_1", report, "tutorial"))
         self.assertIn("TR-MAKTADIR", codes("UI_1", report, "ui"))
         self.assertNotIn("TR-MAKTADIR", codes("EVT_1", report, "dialogue_formal"))         # formal register
@@ -197,13 +197,13 @@ class OptionTests(unittest.TestCase):
         owned = "Çalışanlar aynı haklara sahip olacak."
         self.assertIn("TR-SAHIP-OLMAK", codes("UI_2", owned, "ui"))
         self.assertIn("TR-SAHIP-OLMAK", codes("DLG_1", owned, "dialogue_casual"))
-        self.assertNotIn("TR-SAHIP-OLMAK", codes("Event.detail.Greyson", owned, "dialogue_formal"))
-        emphatic = "Sen çarkı bir döndür, ben de kontratları getiririm."
+        self.assertNotIn("TR-SAHIP-OLMAK", codes("Office.detail.Clerk", owned, "dialogue_formal"))
+        emphatic = "Sen notları bir oku, ben de kalemleri getireyim."
         self.assertIn("TR-PRONOUN-SPAM", codes("UI_3", emphatic, "ui"))
         self.assertIn("TR-PRONOUN-SPAM", codes("TUT_1", emphatic, "tutorial"))
         self.assertNotIn("TR-PRONOUN-SPAM", codes("LTR_1", emphatic, "dialogue_casual"))   # register names count as dialogue
         self.assertNotIn("TR-PRONOUN-SPAM", codes("LTR_2", emphatic, "letter"))
-        self.assertEqual(lqa_linter.row_contexts("PlayerMenu.Lore.Title", {"category": "ui"}), {"ui", "formal"})
+        self.assertEqual(lqa_linter.row_contexts("Library.Lore.Heading", {"category": "ui"}), {"ui", "formal"})
 
     def test_skip_contexts_validation(self):
         with TempDir() as td:
@@ -253,19 +253,19 @@ class NarrowedRuleTests(unittest.TestCase):
 
     def test_de_article_placeholder(self):
         self.assertClean("de-DE", "DE-ARTICLE-PLACEHOLDER", [
-            "Bringt Teile von {0} ins Lager",           # Droid.Status.TransportTask, {0} is a place or machine name
+            "Hol die Kiste von {0} ab",
             "Kämpfe mit {0}", "Ein Geschenk aus {0}", "Flieg nach {0}", "Warte bei {0}",
             "Nimm die {0} Teile", "Lade den {0}-Bauplan",  # the article belongs to a fixed noun
         ])
         self.assertFires("de-DE", "DE-ARTICLE-PLACEHOLDER", ["Geh zum {0}", "Nimm den {itemName} mit.", "Sprich mit der {npcName} am Tor"])
 
     def test_ptbr_mover_para(self):
-        self.assertClean("pt-BR", "PTBR-MOVER-PARA", ["MOVER PARA O HANGAR", "Mover a nave para o hangar"])  # Machine.Ship.MoveToHangar
+        self.assertClean("pt-BR", "PTBR-MOVER-PARA", ["MOVER PARA A ESTANTE", "Mover a caixa para a prateleira"])
         self.assertFires("pt-BR", "PTBR-MOVER-PARA", ["Mover para a frente", "MOVER PARA TRÁS", "Mover para a esquerda"])
 
     def test_ptpt_gerund_start(self):
         self.assertClean("pt-PT", "PTPT-GERUND-START", [
-            "Remendo do casco",                         # Machine.Ship.None, en "Patching", the noun 'patch'
+            "Remendo de tecido",
             "Comando", "Segundo andar", "Mundo aberto", "Fundo do mar", "Quando chegares", "Tremendo!", "Estupendo trabalho",
             "Dividendo pago", "Adendo ao contrato",
         ])
@@ -274,26 +274,26 @@ class NarrowedRuleTests(unittest.TestCase):
 
     def test_zhhant_li_in_names(self):
         self.assertClean("zh-Hant", "ZHHANT-SIMPLIFIED-CHARS", [
-            "我是多里安·克勞，銀河聯邦副總統。",            # Contract.contractDescription.Dorian_Crowe_0
-            "維克多·馬里克總統已啟程展開長期貿易之旅",        # Event.detail.DifferentCaptain1 and 15 more lines
+            "我是瑪里安，很高興認識你。",
+            "里昂今天去了圖書館。",
             "距離基地五公里", "里長辦公室", "瑪里面對敵人", "這裡很安全，心裡有數",
         ])
         self.assertFires("zh-Hant", "ZHHANT-SIMPLIFIED-CHARS", ["这个设置", "我在這里等你", "那里沒有人", "心里有數", "箱子里面有東西"])
 
     def test_zhhant_login_term(self):
         self.assertClean("zh-Hant", "ZHHANT-CN-TERMS-HARD", [
-            "我們收到您修好的戰機了，您的掃描報告也已經登錄在案。",  # Contract.contractDescription.Federation_Quest_3
+            "您的借書申請已經登錄在案。",
             "這艘船尚未登錄在案", "登入帳號",
         ])
         self.assertFires("zh-Hant", "ZHHANT-CN-TERMS-HARD", ["登錄帳號", "請重新登錄", "登錄", "登錄失敗，請稍後再試", "全屏模式"])
 
     def test_ko_placeholder_particle(self):
         self.assertClean("ko-KR", "KO-PLACEHOLDER-PARTICLE", [
-            "<u>철</u>을 창고에 보관하세요.",                                 # TutorialGuide.Label.HaveIronInStorage
-            "<u>도구 메뉴</u> {binding0}에서 <u>분해 레이저</u>를 장착해 보세요.",  # TutorialGuide.Label.Disassemble
-            "<style=emphasis>제트팩</style>을 장착하세요.",                     # TutorialNotification.PickupJetpack
-            "<b>격납고</b>가 사용 중입니다.",                                  # Warning.HangarBusy
-            "<style=emphasis>레이저 권총</style>으로 작업장을 지키세요.",          # Warning.DefendWorkshop
+            "<u>종이</u>를 꺼내세요.",
+            "<u>메뉴</u> {binding0}에서 <u>연필</u>을 고르세요.",
+            "<style=emphasis>리본</style>을 묶으세요.",
+            "<b>교실</b>이 비어 있습니다.",
+            "<style=emphasis>분필</style>로 글을 쓰세요.",
             "{0}에서 창고로", "{0}의 창고", "{0}개를 획득했습니다", "{0}까지", "{0}을(를) 획득했습니다", "[E]를 눌러 상호작용",
         ])
         self.assertFires("ko-KR", "KO-PLACEHOLDER-PARTICLE", [
@@ -304,8 +304,8 @@ class NarrowedRuleTests(unittest.TestCase):
     def test_real_ko_rows_through_the_cli(self):
         with TempDir() as td:
             f = write_json(td / "ko.json", [
-                {"key": "TutorialGuide.Label.HaveCockpit", "en": "Craft a <u>Cockpit</u>", "ko-KR": "<u>조종석</u>을 직접 만드세요"},
-                {"key": "TutorialPopup.StorageDesc", "en": "The <style=emphasis>Storage</style> is", "ko-KR": "<style=emphasis>창고</style>는 작업장의 보관소예요"},
+                {"key": "Lesson.Label.MakeBookmark", "en": "Craft a <u>bookmark</u>", "ko-KR": "<u>책갈피</u>를 직접 만드세요"},
+                {"key": "Lesson.Label.SortBooks", "en": "The <style=emphasis>Storage</style> is", "ko-KR": "<style=emphasis>창고</style>는 작업장의 보관소예요"},
                 {"key": "Bad", "en": "Got {0}", "ko-KR": "{0}을 획득했습니다"},
             ])
             code, out, err = run_cli("lqa_linter.py", "--input", str(f), "--locale", "ko-KR", "--src-field", "en", "--dst-field", "ko-KR", "--json")

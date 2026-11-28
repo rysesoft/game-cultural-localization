@@ -40,7 +40,7 @@ def slice_doc(extra_fillers: int = 16) -> dict[str, Any]:
         {"key": "ESC", "category": "dialogue", "speaker": "Mentor", "target": "Hadi bakalım, işe koyulalım."},
         {"key": "CRIT", "category": "ui", "target": "Kaydetmek"},
         {"key": "DIS", "category": "dialogue", "speaker": "Mentor", "target": LONG_DLG},
-        {"key": "BAN", "category": "ui_toast", "target": "Burada zaten bir eşya bulunmaktadır!"},
+        {"key": "BAN", "category": "ui_toast", "target": "Bu rafta zaten bir fincan bulunmaktadır!"},
     ]
     entries += [{"key": f"F{i:02d}", "category": "ui", "target": f"Menü {i}"} for i in range(extra_fillers)]
     return {"locale": "tr-TR", "source_file": "pass1_tr-TR_01.json", "blind": True, "entries": entries}

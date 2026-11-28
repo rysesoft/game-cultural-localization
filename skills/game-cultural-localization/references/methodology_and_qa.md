@@ -90,7 +90,7 @@ All commands below run from the plugin's `skills/game-cultural-localization/` fo
 
 **Gate 2 (measurable).** The blind slice contains no source column (the slice tool guarantees it, spot-check the header) · `validate_critique.py` exit `0` for every batch · 100 % of entries with `score` 2 or lower rewritten, 100 % of `score` 3 or 4 rewritten or explicitly rejected with a reason · a second blind pass on the final batch shows **at least 95 % of lines at score 5 and 0 lines at score 2 or lower** (sample at least 100 lines, or the whole batch if smaller) · `needs_source_check` items all resolved in the summary.
 
-The rewrite rate is a consequence, not a target. A Pass 1 that needs 10 % rewriting is better than one that needs 40 %. Historic projects landed between 25 % and 50 % on first runs, use that only to sanity-check a suspiciously low flag count.
+The rewrite rate is a consequence, not a target. A Pass 1 that needs 10 % rewriting is better than one that needs 40 %. Investigate unexpected changes in flag counts against a reviewed sample.
 
 ---
 

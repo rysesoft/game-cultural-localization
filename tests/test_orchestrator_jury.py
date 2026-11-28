@@ -151,6 +151,45 @@ class JuryFlowTests(unittest.TestCase):
                                    "--config", str(cfg), "--no-budget-caps", "--langpack-dir", str(td / "np"), env_extra=NO_KEYS)
             self.assertEqual(code, 1, err)
 
+    def test_input_allowance_stops_before_submission_and_writes_a_result(self):
+        with TempDir() as td:
+            src = write_json(td / "source.json", SOURCE)
+            cfg = write_json(td / "config.json", {"input_token_budget": 1})
+            cmd = ["--dry-run", str(src), "--locale", "tr-TR", "--config", str(cfg), "--workdir", str(td / "run"), "--json"]
+            code, out, err = run_cli("orchestrator_stub.py", *cmd, env_extra=NO_KEYS)
+            self.assertEqual(code, 1, err)
+            self.assertEqual(json.loads(out)["halted"], "input_token_budget")
+            self.assertFalse((td / "run" / "budget.jsonl").exists())
+            code, out, err = run_cli("orchestrator_stub.py", *cmd, "--input-token-budget", "1000000", env_extra=NO_KEYS)
+            self.assertEqual(code, 0, err + out)
+
+    def test_parallel_seats_share_one_input_allowance(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from gcl.domain.envelope_codec import estimate_tokens
+        from gcl.domain.errors import InputBudgetExceeded
+        system, user = "system", "some user content"
+        allowance = 2 * estimate_tokens(system + user)
+        router = Router(load_providers_config(), dry_run=True, input_token_budget=allowance)
+        def attempt(member):
+            try:
+                member.provider.complete(system, user)
+                return True
+            except InputBudgetExceeded:
+                return False
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            self.assertEqual(sum(pool.map(attempt, router.jury("J1"))), 2)
+        self.assertEqual(len(router.budget.records), 2)
+
+    def test_internal_pass2_type_error_never_replays_the_writer(self):
+        from unittest import mock
+        import pass2_rewrite
+        with TempDir() as td, mock.patch.object(pass2_rewrite, "pass2_candidates", side_effect=TypeError("writer bug")) as writer:
+            with self.assertRaisesRegex(TypeError, "writer bug"):
+                orch.run_jury_pipeline(write_json(td / "src.json", SOURCE), "tr-TR", td / "w",
+                                       Router(load_providers_config(), dry_run=True, scenario=FakeScenario(SCENARIO)),
+                                       budget_caps=False, langpack_dir=td / "np")
+            writer.assert_called_once()
+
     def test_a_stopped_run_resumes_without_paying_twice(self):
         from unittest import mock
         import pass2_rewrite

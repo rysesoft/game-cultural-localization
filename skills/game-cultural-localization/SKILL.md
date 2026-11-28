@@ -31,6 +31,8 @@ Keep your context window lean. Read the methodology and the ledger guide when yo
 * [transcreation_ledger_guide.md](./references/transcreation_ledger_guide.md). Ledger schema (CSV and JSON) for pop culture nods, idioms, spoiler guards, hidden plurality or gender and concatenation seams, with a 15 locale idiom table.
 
 ### Executable CLI Tools & Workflow (`scripts/`)
+
+In the installed plugin use `python gcl.py run`, `check`, `export` or `budget` from the package root. Ask for the game or input table and target locale when missing. Keep each game's map, drafts, decisions and output together in a work folder outside both the game and the plugin. The source checkout also contains `tools/package_plugin.py` to build the installable ZIP.
 The full flag reference and the exit codes are in [CLI_REFERENCE.md](./scripts/CLI_REFERENCE.md).
 * [make_blind_slice.py](./scripts/make_blind_slice.py) strips the source column from a string table (JSON dict or list, CSV, TSV, PO) and writes the key, context and target only slice the blind critic is allowed to read.
 * [validate_critique.py](./scripts/validate_critique.py) validates a `critique_<locale>_<batch>.json` file against the fixed critique schema (optionally cross-checking keys against the slice).

@@ -10,6 +10,7 @@ venv/
 *.tmp
 *.log
 audit/
+/dist/
 ARGE_*.md
 undefined/
 _t.py

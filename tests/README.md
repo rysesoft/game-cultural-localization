@@ -9,6 +9,7 @@ pwsh tests/run_all.ps1          # runs the suite on Python 3.15 (LocalAppData Py
 
 | Module | Covers |
 |---|---|
+| `test_plugin_package.py` | Builds the distribution and runs check, jury dry run, budget and export from a clean external directory. |
 | `test_common.py` | locale aliases, placeholder styles (unity/unreal/godot/icu/printf/python, `%` false positives, ICU nesting), rich-text tags (full TMP set, order, colour names, BBCode), visual width (NFC, zero-width, ambiguous), PO (multi-line, plural, fuzzy, msgctxt, CRLF), loaders (BOM, delimiter sniffing, column validation, JSON shapes, Unity YAML), glossary layouts, config |
 | `test_rules_selftest.py` | every `rules/<locale>.json` compiles, every `examples.match` matches and `examples.nomatch` does not, ids unique, ≥ 70 % of the playbook ban-table examples are flagged, known false positives stay clean, `--variant hk`, contexts (player/button), `lqa_ignore`, invalid rule files |
 | `test_lqa_linter.py` | exit codes 0/1/2, 15 locales, BOM/CSV/TSV/PO/Unity inputs, `--json` schema + file, determinism, `--max-report`, Windows cp1252 pipe, glossary + config, placeholder/tag styles, custom rules, strict whitespace, the six rules narrowed after the first real run (each real line stays clean, a true positive per rule still fires), 50k-row performance (< 10 s) |

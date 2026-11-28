@@ -27,10 +27,10 @@
       "message": "Bureaucratic 'bulunmaktadır': use natural 'var / dolu / bulunuyor'",
       "examples": {
         "match": [
-          "Burada zaten bir eşya bulunmaktadır!"
+          "Bu rafta zaten bir fincan bulunmaktadır!"
         ],
         "nomatch": [
-          "Burası zaten dolu!"
+          "Rafta boş yer yok!"
         ]
       }
     },
@@ -59,10 +59,10 @@
       "message": "Calque 'sahipsin' ('you own'): prefer 'sende zaten var'",
       "examples": {
         "match": [
-          "Bu alete zaten sahipsin!"
+          "Bu rozete zaten sahipsin!"
         ],
         "nomatch": [
-          "Bu alet sende zaten var!"
+          "Bu rozet sende var!"
         ]
       }
     },
@@ -105,7 +105,7 @@
       "message": "Passive 'yerleştirilemez': prefer 'buraya uymaz / koyamazsın'",
       "examples": {
         "match": [
-          "Bu eşya buraya yerleştirilemez."
+          "Bu kutu rafa yerleştirilemez."
         ],
         "nomatch": [
           "Bu buraya uymaz."
@@ -133,13 +133,13 @@
       "severity": "WARN",
       "pattern": "\\bsüresi\\s+çok\\s+kısa\\b",
       "flags": "i",
-      "message": "Literal 'duration too short': rephrase ('Bu kadar kısa uyunmaz.')",
+      "message": "Literal 'duration too short': rephrase ('Biraz daha dinlen.')",
       "examples": {
         "match": [
           "Uyku süresi çok kısa."
         ],
         "nomatch": [
-          "Bu kadar kısa uyunmaz."
+          "Biraz daha dinlen."
         ]
       }
     },

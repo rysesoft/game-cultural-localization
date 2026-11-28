@@ -11,8 +11,7 @@ through a batch API (--batch, the line carries "batch": true) costs batch.price_
 (0.5 at Anthropic and Google).
 
 Every line is one request to a provider. The report counts the requests, how many went through a batch job and
-how many jobs that took, and with --rows the requests per source line. On 2026-11-27 one provider saw 2696
-requests in a day, the count stands next to the cost so a run that sends too many is seen at once.
+how many jobs that took, and with --rows the requests per source line.
 
 Projection: with --rows (the number of source lines the logged run processed) the per-line
 calls, tokens and cost are scaled to --project-rows lines times --project-locales locales

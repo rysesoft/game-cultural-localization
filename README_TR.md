@@ -2,13 +2,15 @@
 
 **Yapay zekâyla çevrilen oyun metni çoğu zaman doğru okunur ama yine de çeviri olduğu belli olur. Bu eklenti metni oyuncunun kendi dilinde yazılmış gibi seslendirir.** Altı katmanlı temiz bir Python 3.15 çekirdeği (`domain`, `ports`, `aspects`, `application`, `infrastructure`, `composition`) üzerine kurulu bu paket, makine ya da LLM taslaklarını 15 dilde doğal oyun metnine dönüştürür, üç ayrı model ailesinden oluşan kör bir jüriyle satır satır denetler ve maliyeti otomatik düşürerek deterministik motor kapılarından geçirir. Antigravity, Claude Code, Gemini CLI, Cursor, Codex ve düz LLM API hatları için tasarlandı.
 
-[![Release v3.4.1](https://img.shields.io/badge/release-v3.4.1-6f42c1.svg)](./CHANGELOG.md) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Tests 385 passing](https://img.shields.io/badge/tests-385%20passing-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#teknik-özellikler) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#desteklenen-diller) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#teknik-özellikler) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Release v3.4.2](https://img.shields.io/badge/release-v3.4.2-6f42c1.svg)](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.4.2) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Offline tests](https://img.shields.io/badge/tests-offline-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#teknik-özellikler) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#desteklenen-diller) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#teknik-özellikler) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 [English README](./README.md) | [Mimari Harita](./docs/architecture/NAVIGATION.md) | [CLI Referansı](./skills/game-cultural-localization/scripts/CLI_REFERENCE.md) | [Metodoloji](./skills/game-cultural-localization/references/methodology_and_qa.md) | [Değişiklik Günlüğü](./CHANGELOG.md) | Geliştiren [Rysesoft](https://github.com/rysesoft).
 
+**[Kurulum ZIP dosyasını indir](https://github.com/rysesoft/game-cultural-localization/releases/download/v3.4.2/game-cultural-localization-3.4.2.zip)** · [Sürüm notları](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.4.2)
+
 ## Genel Bakış
 
-| Alan | v3.4.1 Özeti |
+| Alan | v3.4.2 Özeti |
 |---|---|
 | Çekirdek Mimari | `skills/game-cultural-localization/scripts/gcl/` altında 6 katmanlı SOLID, OOP ve AOP çekirdeği, ince CLI arayüzleri (`<= 260` satır) |
 | Çalışma Ortamı | Tek hedef Python 3.15 (`MIN_PYTHON = (3, 15)`), sıfır harici bağımlılık, `slots=True` veri sınıfları, `StrEnum`, `match / case` |
@@ -95,7 +97,7 @@ Tüm modül haritası [NAVIGATION.md](./docs/architecture/NAVIGATION.md) dosyas�
 
 ### Türkçe dil paketi
 
-`langpack/tr-TR/` eklentiyle birlikte gelir. Isınma derleminde 7054 satır bulunur, yaklaşık 1400'ü bir Rysesoft oyununun profesyonel Türkçe çevirisinden, geri kalanı Godot editörü ve Pixelorama çevirilerinden (MIT) gelir. Copyleft kaynaklar yalnızca kurulum makinesinde kalır ve dağıtılmaz. Sızıntı denetiminden geçmiş İngilizce jüri haritası (`CONTEXT_MAP.jury.md`) ile 385 çift üzerinde canlı yapılan kalibrasyonda dokuz koltuğun sekizi stüdyo çevirisini yüzde 85 ile 95 arasında doğrulukla seçmiştir (`gemini-4-carbon` `%94.8`, `gemini-4-neon` `%94.6`, `gemini-4-hydrogen` `%94.3`, `claude-opus-5-5` `%92.7`). J1'deki Claude Haiku `%83.4` (`< 0.85`) düzeyinde kaldığı için raporlar Türkçeyi dürüstçe `estimated` olarak işaretler. Diğer on üç dilin paketleri (`ru-RU`, `de-DE`, `es-ES`, `fr`, `it-IT`, `ja-JP`, `ko-KR`, `lt-LT`, `pl-PL`, `pt-BR`, `pt-PT`, `zh-CN`, `zh-Hant`) de eklentiyle gelir.
+Türkçe paket, Godot editörü ve Pixelorama çevirilerinden gelen 5835 MIT lisanslı örnek içerir. Jüri kalibrasyonu için her proje kendi profesyonel referansını kullanabilir. Kaynaklar ve lisanslar `langpack/tr-TR/LICENSES.md` dosyasındadır.
 
 **Anahtarsız deneyin.** Her araç `--dry-run` ile çevrimdışı çalışır. Akışın tamamını görmek için bu komutu `skills/game-cultural-localization/` klasöründen çalıştırın.
 
@@ -132,7 +134,8 @@ Depo, CI tarafından otomatik denetlenen katı **Semantik Sürümleme (`MAJOR.MI
 
 | Sürüm | Tarih | Odak ve Temel Kazanımlar |
 |---|---|---|
-| **`3.4.1`** (Güncel) | 2026-11-28 | Canlı `--flex` kararlılığı (`flex_exclude_roles`), Google `J3` `medium` çaba (`-%56.6` stres maliyeti), dinamik TMP esnek font kapısı, Pass 2 `2/3` onayı + yedek aday, `ban_hits` yönlendirmesi |
+| **`3.4.2`** (Güncel) | 2026-11-28 | Bağımsız eklenti ZIP dosyası, açık kaynaklı Türkçe örnekler ve jüri için girdi token sınırı |
+| **`3.4.1`** | 2026-11-28 | Canlı `--flex` kararlılığı (`flex_exclude_roles`), Google `J3` `medium` çaba (`-%56.6` stres maliyeti), dinamik TMP esnek font kapısı, Pass 2 `2/3` onayı + yedek aday, `ban_hits` yönlendirmesi |
 | **`3.4.0`** | 2026-11-28 | Kalan tüm araçların `%100` SOLID, OOP ve AOP çekirdeğine (`gcl/`) çıkarılması, değişmez karar nesneleri, `RateLimit/Retry/BatchCoalesce` katmanları, `<= 260` satır CLI cephe sınırı |
 | **`3.3.0`** | 2026-11-28 | Saf Python 3.15 çalışma zamanı (`MIN_PYTHON = (3, 15)`), `43` veri sınıfının tamamında `slots=True`, `StrEnum`, `match / case`, `itertools.batched`, `compression.zstd`, `InterpreterPoolExecutor`, `py315_audit.py` |
 | **`3.2.0`** | 2026-11-28 | 6 katmanlı `gcl/` mimarisi (`domain`, `ports`, `aspects`, `application`, `infrastructure`, `composition`), Faz M maliyet/token optimizasyonları, prompt sıkıştırma, `--flex`, `pass2_light`, TM trigram önbelleği |
@@ -156,7 +159,7 @@ Tüm ayrıntılı değişiklik kayıtları [CHANGELOG.md](./CHANGELOG.md) dosyas
 | Dil | Rehber | Notlar |
 |---|---|---|
 | `en` | [en.md](./skills/game-cultural-localization/references/en.md) | Yalnızca kaynak metin cilası (yer tutuculu İngilizce, birleştirme temizliği) |
-| `tr-TR` | [tr-TR.md](./skills/game-cultural-localization/references/tr-TR.md) | Yer tutucular için ek ve kesme işareti kuralları, kurulu ve kalibre edilmiş dil paketi |
+| `tr-TR` | [tr-TR.md](./skills/game-cultural-localization/references/tr-TR.md) | Yer tutucular için ek ve kesme işareti kuralları, açık kaynaklı Türkçe örnekler |
 | `de-DE` | [de-DE.md](./skills/game-cultural-localization/references/de-DE.md) | Perfekt ve Präteritum ayrımı, du/Sie kilidi, ẞ kullanımı |
 | `fr` | [fr.md](./skills/game-cultural-localization/references/fr.md) | fr-FR'yi kapsar, Québec terimleri ve boşluk kuralları için fr-CA notu var |
 | `es-ES` | [es-ES.md](./skills/game-cultural-localization/references/es-ES.md) | İspanya İspanyolcası, tú/usted |
@@ -173,7 +176,7 @@ Tüm ayrıntılı değişiklik kayıtları [CHANGELOG.md](./CHANGELOG.md) dosyas
 
 ## Farkı Ne
 
-| Yetenek | Düz MT ya da LLM promptu | CAT aracı yapay zekâ eklentileri | Bu paket (`v3.4.1`) |
+| Yetenek | Düz MT ya da LLM promptu | CAT aracı yapay zekâ eklentileri | Bu paket (`v3.4.2`) |
 |---|---|---|---|
 | Kör anadil kulağı denetimi (AST + çalışma zamanı kaynak izolasyonu) | hayır | hayır | evet, `BlindContextView` + `make_blind_slice.py` + AST denetimi |
 | Üç model ailesinden kalibre edilmiş jüriyle ölçülen doğallık | hayır | hayır | evet, `jury.py` ve `eval_critic.py` kalibrasyonu |
@@ -196,6 +199,8 @@ Tüm ayrıntılı değişiklik kayıtları [CHANGELOG.md](./CHANGELOG.md) dosyas
 Beş arketip A1 Usta, A2 Yarışçı, A3 Çaylak, A4 Mühendis ve A5 Antagonist. Arayüz metni bunların yerine o dilin kilitli arayüz üslubunu kullanır. `--dry-run` ya da `--live` ile orkestratör Faz 2'yi yukarıda anlatılan jüri akışı olarak çalıştırır. Tam çalışma kılavuzu [methodology_and_qa.md](./skills/game-cultural-localization/references/methodology_and_qa.md) dosyasındadır.
 
 ## Kurulum
+
+Yeni bir oyunda kullanmak için kurulum ZIP dosyasını açın. Aşağıdaki Antigravity komutlarını açılan klasörün üst dizininde çalıştırın. Terminal kullanımı için pakette `gcl.py` ve bir örnek tablo vardır. [Başlangıç rehberine](distribution/START_TR.md) bakın. ZIP dosyasını Git deposundan üretmek için `python tools/package_plugin.py` çalıştırın. Çıktı `dist/` dizinine yazılır.
 
 Skill klasörü açık [Agent Skills](https://agentskills.io/specification) biçimine uyar, bu yüzden aynı `skills/game-cultural-localization/` klasörü birçok araçta yüklenir. Aşağıdaki yollar her sağlayıcının resmî belgelerinden alındı.
 
@@ -252,7 +257,7 @@ python scripts/budget_report.py out/budget.jsonl --rows 1666 --project-locales 1
 
 | Öğe | Değer |
 |---|---|
-| Sürüm ve Diller | `v3.4.1`, 15 desteklenen dil (`en` + 14 hedef), eşlenen takma adlar (`de` için `de-DE`, `pt_BR` için `pt-BR`, `zh-TW` ve `zh-HK` için `zh-Hant`) |
+| Sürüm ve Diller | `v3.4.2`, 15 desteklenen dil (`en` + 14 hedef), eşlenen takma adlar (`de` için `de-DE`, `pt_BR` için `pt-BR`, `zh-TW` ve `zh-HK` için `zh-Hant`) |
 | Girdi Biçimleri | JSON listesi, JSON sözlüğü, CSV, TSV, Gettext PO (çok satırlı ve çoğul `msgstr`), Unity Localization StringTable `.asset` |
 | Yer Tutucu Stilleri | `auto`, `unity` (`{0}`, `{name}`, Smart Strings), `unreal` (`{Name}`, `\|hpp`), `godot` (`%s`, `{name}`), `icu` (plural ve select), `printf`, `python` |
 | Etiket Stilleri | `tmp` (`<b> <color=> <sprite=> <style=> <link=>`), `html`, `bbcode` (`[b] [color=] [url=]`) |
@@ -279,7 +284,7 @@ Sorun türleri `translationese`, `register`, `tense`, `regional_leak`, `gender_l
 ### Dosya düzeni
 
 ```text
-plugin.json                 Antigravity manifesti (v3.4.1 tek sürüm kaynağı)
+plugin.json                 Antigravity manifesti (v3.4.2 tek sürüm kaynağı)
 README.md, README_TR.md     İngilizce ve Türkçe ürün dokümantasyonu
 CHANGELOG.md                CLI araçlarıyla eşleşen tam sürüm günlüğü
 AGENTS.md, CLAUDE.md        Yapay zekâ ajanlarının başlangıç ve uyum rehberi
@@ -295,7 +300,7 @@ skills/game-cultural-localization/
     gcl/                    6 katmanlı SOLID + OOP + AOP çekirdeği (domain, ports, aspects, application, infrastructure, composition)
     dev/                    verify_architecture.py, py315_audit.py, sync_navigation.py, hook_runner.py
   prompts/                  15 dilin yerli denetçi ve Pass 2 promptları ile literal.md
-  langpack/                 sources.manifest.json ve 14 kurulu dil paketi (tr-TR 385 çiftte kalibre)
+  langpack/                 sources.manifest.json ve 14 kurulu dil paketi
 tests/                      385 birim, yazım stili, Python 3.15 denetim ve mimari sözleşme testi
 .github/                    Python 3.15 CI iş akışı, issue ve PR şablonları
 ```

@@ -279,55 +279,55 @@ class ScanTests(unittest.TestCase):
 TRACE_TABLE = "8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c"
 WARN_GUID = "2222aaaa3333bbbb4444cccc5555dddd"
 LICENSE_GUID = "3333aaaa4444bbbb5555cccc6666dddd"
-TRACE_KEYS = {300: "Warning.NeedBrokenItem", 301: "Warning.ItemSentStorage", 302: "Warning.HotHandle", 310: "License.WorkshopCondition",
+TRACE_KEYS = {300: "Notice.NeedSeed", 301: "Notice.CrateReady", 302: "Notice.ColdSoil", 310: "Garden.BedCondition",
               311: "License.ReputationCondition", 312: "License.Upgrade", 313: "License.Max", 314: "License.Locked", 315: "License.Occupied",
               316: "License.Named", 317: "License.Busy"}
 
 WARN_CS = r"""using UnityEngine;
 using UnityEngine.Localization;
 
-public class WarningMessageController : MonoBehaviour
+public class GardenNotice : MonoBehaviour
 {
-    [HideInInspector] public static string NEED_BROKEN_ITEM = "Don't have any broken item in the salvage machine!";
-    [HideInInspector] public static string ITEM_SENT_STORAGE = "Delivered items has been sent to the storage.";
-    [HideInInspector] public static string HOT_HANDLE = "You can't fire the laser this close to a surface.";
-    [SerializeField] LocalizedString NEED_BROKEN_ITEM_LOC;
-    [SerializeField] LocalizedString ITEM_SENT_STORAGE_LOC;
-    [SerializeField] LocalizedString HOT_HANDLE_LOC;
+    [HideInInspector] public static string NEED_SEED = "Select a seed before planting.";
+    [HideInInspector] public static string CRATE_READY = "A crate is ready for pickup.";
+    [HideInInspector] public static string COLD_SOIL = "Wait for the soil to warm up.";
+    [SerializeField] LocalizedString NEED_SEED_LOC;
+    [SerializeField] LocalizedString CRATE_READY_LOC;
+    [SerializeField] LocalizedString COLD_SOIL_LOC;
 
-    void Awake() { NEED_BROKEN_ITEM_LOC.StringChanged += LanguageChanged; }
+    void Awake() { NEED_SEED_LOC.StringChanged += LanguageChanged; }
 
     void LanguageChanged(string _)
     {
-        NEED_BROKEN_ITEM = NEED_BROKEN_ITEM_LOC.GetLocalizedString();
-        ITEM_SENT_STORAGE = ITEM_SENT_STORAGE_LOC.GetLocalizedString();
-        if (HOT_HANDLE_LOC != null && !HOT_HANDLE_LOC.IsEmpty) HOT_HANDLE = HOT_HANDLE_LOC.GetLocalizedString();
+        NEED_SEED = NEED_SEED_LOC.GetLocalizedString();
+        CRATE_READY = CRATE_READY_LOC.GetLocalizedString();
+        if (COLD_SOIL_LOC != null && !COLD_SOIL_LOC.IsEmpty) COLD_SOIL = COLD_SOIL_LOC.GetLocalizedString();
     }
 
     public void ShowWarningMessage(string text) { }
 }
 """
 
-SALVAGE_CS = r"""public class SalvageMachine : MonoBehaviour
+SALVAGE_CS = r"""public class SeedPlanter : MonoBehaviour
 {
     int count;
     int GetTotalItemCount() => count;
 
-    bool CanSalvage()
+    bool CanPlant()
     {
         return GetTotalItemCount() > 0;
     }
 
-    public void StartSalvage()
+    public void StartPlanting()
     {
-        if (!CanSalvage())
+        if (!CanPlant())
         {
-            WarningMessageController.SafeExecute(inst => inst.ShowWarningMessage(WarningMessageController.NEED_BROKEN_ITEM));
+            GardenNotice.SafeExecute(inst => inst.ShowWarningMessage(GardenNotice.NEED_SEED));
             return;
         }
-        // inst.ShowWarningMessage(WarningMessageController.HOT_HANDLE);
-        /* WarningMessageController.HOT_HANDLE */
-        Debug.Log("WarningMessageController.HOT_HANDLE is a string here, not a use");
+        // inst.ShowWarningMessage(GardenNotice.COLD_SOIL);
+        /* GardenNotice.COLD_SOIL */
+        Debug.Log("GardenNotice.COLD_SOIL is a string here, not a use");
     }
 }
 """
@@ -338,10 +338,10 @@ CRAFT_CS = r"""public class CraftController : MonoBehaviour
     {
         if (sentToStorage)
         {
-            WarningMessageController.SafeExecute(w =>
+            GardenNotice.SafeExecute(w =>
             {
                 string itemName = craftable.itemName;
-                w.ShowWarningMessage($"{WarningMessageController.ITEM_SENT_STORAGE}: {itemName}");
+                w.ShowWarningMessage($"{GardenNotice.CRATE_READY}: {itemName}");
             });
         }
     }
@@ -350,7 +350,7 @@ CRAFT_CS = r"""public class CraftController : MonoBehaviour
     {
         string message = "";
         if (moved > 0)
-            message = WarningMessageController.ITEM_SENT_STORAGE;
+            message = GardenNotice.CRATE_READY;
         return message;
     }
 }
@@ -439,15 +439,15 @@ def make_trace_project(td: Path) -> Path:
     (proj / "ProjectSettings").mkdir(parents=True)
     a = proj / "Assets"
     put(a / "Localisation" / "Trace Shared Data.asset", trace_shared())
-    put(a / "Scripts" / "_Controller" / "WarningMessageController.cs", WARN_CS)
-    put(a / "Scripts" / "_Controller" / "WarningMessageController.cs.meta", f"fileFormatVersion: 2\nguid: {WARN_GUID}\n")
-    put(a / "Scripts" / "CraftSystem" / "SalvageMachine.cs", SALVAGE_CS)
+    put(a / "Scripts" / "_Controller" / "GardenNotice.cs", WARN_CS)
+    put(a / "Scripts" / "_Controller" / "GardenNotice.cs.meta", f"fileFormatVersion: 2\nguid: {WARN_GUID}\n")
+    put(a / "Scripts" / "CraftSystem" / "SeedPlanter.cs", SALVAGE_CS)
     (a / "Scripts" / "CraftSystem" / "CraftController.cs").parent.mkdir(parents=True, exist_ok=True)
     write_text(a / "Scripts" / "CraftSystem" / "CraftController.cs", CRAFT_CS, newline="\r\n")   # the game's files use CRLF
     put(a / "Scripts" / "Player Menu" / "LicensePanelController.cs", LICENSE_CS)
     put(a / "Scripts" / "Player Menu" / "LicensePanelController.cs.meta", f"fileFormatVersion: 2\nguid: {LICENSE_GUID}\n")
     put(a / "Prefabs" / "WarningMessageCanvas.prefab", mono_prefab("WarningMessageCanvas", WARN_GUID,
-        {"NEED_BROKEN_ITEM_LOC": 300, "ITEM_SENT_STORAGE_LOC": 301, "HOT_HANDLE_LOC": 302}))
+        {"NEED_SEED_LOC": 300, "CRATE_READY_LOC": 301, "COLD_SOIL_LOC": 302}))
     put(a / "Prefabs" / "License.prefab", mono_prefab("License", LICENSE_GUID,
         {"needWorkshopTextLoc": 310, "needReputationTextLoc": 311, "upgradeTextLoc": 312, "maxTextLoc": 313, "lockedString": 314,
          "occupiedString": 315, "namedLoc": 316, "busyLoc": 317}))
@@ -473,30 +473,30 @@ class UseTraceTests(unittest.TestCase):
 
     def test_a_warning_carries_its_own_trigger_not_the_group_note(self):
         # the line note of a whole warning group said "a wrong item or the machine is busy", the code says "the machine is empty"
-        info = self.key("Warning.NeedBrokenItem")
-        self.assertEqual(info["loads"], [{"file": "Assets/Scripts/_Controller/WarningMessageController.cs",
-                                          "line": line_of(WARN_CS, "NEED_BROKEN_ITEM = NEED"), "variable": "WarningMessageController.NEED_BROKEN_ITEM",
+        info = self.key("Notice.NeedSeed")
+        self.assertEqual(info["loads"], [{"file": "Assets/Scripts/_Controller/GardenNotice.cs",
+                                          "line": line_of(WARN_CS, "NEED_SEED = NEED"), "variable": "GardenNotice.NEED_SEED",
                                           "via": "GetLocalizedString", "scope": "static"}])
         self.assertEqual(info["uses_total"], 1)
         use = info["uses"][0]
-        self.assertEqual((use["file"], use["line"]), ("Assets/Scripts/CraftSystem/SalvageMachine.cs", line_of(SALVAGE_CS, "inst.ShowWarningMessage(Warn")))
-        self.assertEqual((use["method"], use["trigger"], use["concat"]), ("StartSalvage", ["if (!CanSalvage())"], False))
-        self.assertEqual(use["helpers"], {"CanSalvage()": "GetTotalItemCount() > 0"})
+        self.assertEqual((use["file"], use["line"]), ("Assets/Scripts/CraftSystem/SeedPlanter.cs", line_of(SALVAGE_CS, "inst.ShowWarningMessage(Garden")))
+        self.assertEqual((use["method"], use["trigger"], use["concat"]), ("StartPlanting", ["if (!CanPlant())"], False))
+        self.assertEqual(use["helpers"], {"CanPlant()": "GetTotalItemCount() > 0"})
         self.assertFalse(info["loaded_not_shown"])
 
     def test_a_text_loaded_and_never_read_is_flagged(self):
         # the group note said the code appends a colon and the missing amount, the variable is never read at all
-        info = self.key("License.WorkshopCondition")
+        info = self.key("Garden.BedCondition")
         self.assertEqual([(ld["variable"], ld["scope"]) for ld in info["loads"]], [("needWorkshopText", "field")])
         self.assertEqual((info["uses"], info["uses_total"], info["loaded_not_shown"]), ([], 0, True))
-        hot = self.key("Warning.HotHandle")           # its only use is commented out, a string literal and a comment do not count
+        hot = self.key("Notice.ColdSoil")           # its only use is commented out, a string literal and a comment do not count
         self.assertEqual((hot["uses"], hot["loaded_not_shown"]), ([], True))
         self.assertEqual(self.scan["use_trace"]["loaded_not_shown"], 2)
         self.assertTrue(self.scan["use_trace"]["heuristic"])
         self.assertIn("Heuristic", self.scan["use_trace"]["note"])
 
     def test_static_field_uses_across_files_with_their_glue(self):
-        info = self.key("Warning.ItemSentStorage")
+        info = self.key("Notice.CrateReady")
         uses = {u["method"]: u for u in info["uses"]}
         self.assertEqual(info["uses_total"], 2)
         craft = uses["CompleteProduction"]
@@ -539,9 +539,9 @@ class UseTraceTests(unittest.TestCase):
 
     def test_summary_slices_and_cli(self):
         s = bcm.summary(self.scan)
-        self.assertEqual(s["loaded_not_shown"], ["License.WorkshopCondition", "Warning.HotHandle"])
+        self.assertEqual(s["loaded_not_shown"], ["Garden.BedCondition", "Notice.ColdSoil"])
         md = bcm.render_summary(self.scan, s)
-        self.assertIn("`License.WorkshopCondition`", md)
+        self.assertIn("`Garden.BedCondition`", md)
         self.assertIn("heuristic", md)
         self.assertEqual(text_style.punctuation_problems(md), [])
         with TempDir() as td:
@@ -550,10 +550,10 @@ class UseTraceTests(unittest.TestCase):
             scan = bcm.scan_unity(proj, tables_out=tables, use_sites=1)
             slices, _stats = bcm.build_slices(scan, tables, {"all": ["*"]}, "en")
             rows = {r["key"]: r for r in slices["all"]}
-            sent = rows["Warning.ItemSentStorage"]
+            sent = rows["Notice.CrateReady"]
             self.assertEqual((len(sent["uses"]), sent["uses_total"]), (1, 2))      # --use-sites caps the list, the total stays
-            self.assertEqual(rows["Warning.NeedBrokenItem"]["uses"][0]["trigger"], ["if (!CanSalvage())"])
-            self.assertTrue(rows["License.WorkshopCondition"]["loaded_not_shown"])
+            self.assertEqual(rows["Notice.NeedSeed"]["uses"][0]["trigger"], ["if (!CanPlant())"])
+            self.assertTrue(rows["Garden.BedCondition"]["loaded_not_shown"])
             out = td / "context"
             base = ("build_context_map.py", "--scan", "--project", str(proj), "--out", str(out))
             code, stdout, err = run_cli(*base)
@@ -563,7 +563,7 @@ class UseTraceTests(unittest.TestCase):
             self.assertEqual(run_cli(*base, "--use-sites", "0")[0], 0)
             data = json.loads((out / "key_usage.json").read_text(encoding="utf-8"))
             self.assertNotIn("use_trace", data)
-            self.assertNotIn("uses", data["keys"]["Warning.NeedBrokenItem"])
+            self.assertNotIn("uses", data["keys"]["Notice.NeedSeed"])
             self.assertEqual(run_cli(*base, "--use-sites", "-1")[0], 2)
 
 
@@ -833,7 +833,7 @@ class ContextFirstRuleTests(unittest.TestCase):
 
 
 class AssetTableScoutTests(unittest.TestCase):
-    """An AssetTable holds asset GUIDs, a scout never gets its entries as text (DecalTextures of the first game)."""
+    """An AssetTable holds asset GUIDs, a scout never gets its entries as text (a table of texture assets)."""
 
     @staticmethod
     def _table(script: str, code: str, value: str) -> str:
