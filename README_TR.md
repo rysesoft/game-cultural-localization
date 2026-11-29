@@ -2,22 +2,38 @@
 
 **Yapay zekâyla çevrilen oyun metni çoğu zaman doğru okunur ama yine de çeviri olduğu belli olur. Bu eklenti metni oyuncunun kendi dilinde yazılmış gibi seslendirir.** Altı katmanlı temiz bir Python 3.15 çekirdeği (`domain`, `ports`, `aspects`, `application`, `infrastructure`, `composition`) üzerine kurulu bu paket, makine ya da LLM taslaklarını 15 dilde doğal oyun metnine dönüştürür, üç ayrı model ailesinden oluşan kör bir jüriyle satır satır denetler ve maliyeti otomatik düşürerek deterministik motor kapılarından geçirir. Antigravity, Claude Code, Gemini CLI, Cursor, Codex ve düz LLM API hatları için tasarlandı.
 
-[![Release v3.5.0](https://img.shields.io/badge/release-v3.5.0-6f42c1.svg)](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.5.0) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Offline tests](https://img.shields.io/badge/tests-offline-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#teknik-özellikler) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#desteklenen-diller) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#teknik-özellikler) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Release v4.0.0](https://img.shields.io/badge/release-v4.0.0-6f42c1.svg)](https://github.com/rysesoft/game-cultural-localization/releases/tag/v4.0.0) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Offline tests](https://img.shields.io/badge/tests-offline-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#teknik-özellikler) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#desteklenen-diller) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#teknik-özellikler) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 [English README](./README.md) | [Mimari Harita](./docs/architecture/NAVIGATION.md) | [CLI Referansı](./skills/game-cultural-localization/scripts/CLI_REFERENCE.md) | [Metodoloji](./skills/game-cultural-localization/references/methodology_and_qa.md) | [Değişiklik Günlüğü](./CHANGELOG.md) | Geliştiren [Rysesoft](https://github.com/rysesoft).
 
-**[Kurulum ZIP dosyasını indir](https://github.com/rysesoft/game-cultural-localization/releases/download/v3.5.0/game-cultural-localization-3.5.0.zip)** · [Sürüm notları](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.5.0)
+**[Kurulum ZIP dosyasını indir](https://github.com/rysesoft/game-cultural-localization/releases/download/v4.0.0/game-cultural-localization-4.0.0.zip)** · [Sürüm notları](https://github.com/rysesoft/game-cultural-localization/releases/tag/v4.0.0)
 
 ## Genel Bakış
 
-| Alan | v3.5.0 Özeti |
+### Yerelleştirme iş akışı
+
+Depo kökünde `python gcl.py protocol` her adımın girdisini, çıktısını ve geçiş koşulunu gösterir. Bir projede `python gcl.py status <çalışma_klasörü>` o koşuda tamamlanan adımları gösterir.
+
+| Sıra | İş | Geçiş koşulu |
+|---|---|---|
+| 1 | Kaynak tabloyu ve hedef dili belirle. Oyun kodu, sahne ve ekranlardan bağlam haritasını çıkar | Anahtarlar tekil olmalı. Anlamı değiştiren soruları proje sahibi yanıtlar |
+| 2 | Ana haritadan dar, orta ve geniş özeti üret. Dil kılavuzunu ve çeviri karar defterini hazırla | Canlı koşu her anahtarın tarafsız kullanım notunu, doldurulmuş dil kılavuzunu ve karar defterini kontrol eder |
+| 3 | Dil paketinin kanıt düzeyini oku. Paketi ölçmek istiyorsan ayrıca kör kalibrasyon çalıştır | Stüdyo onaylı referans, sabit eşik ve canlı tam jüri koşusu aynı paket sürümüyle eşleşmeli |
+| 4 | İlk çeviriyi üret veya mevcut taslağı incele. Kör jüri gerekli satırları ikinci yazım turuna yönlendirsin | Her parti için kararlar, düzeltilen metinler ve açık kalan anahtarlar kaydedilir |
+| 5 | Dil kuralları, uzunluk, yer tutucular, etiketler ve verilen yazı tiplerini kontrol et | Teknik hata teslimatı durdurur. Yazı tipi verilmediyse kapsam kaydında görünür |
+| 6 | Önerilen değişiklikleri kabul et veya reddet. Kaliteyi ölçmek için iki uzmana aynı ekranları bağımsız değerlendir | Anlam ve doğallık ayrı puanlanır. Son üretim ile referansın ikisi de kabul edilebilir |
+| 7 | Onaylı partileri oyun dışındaki klasöre aktar. Oyunda ekranları kontrol et, regresyon bulgularını kaydet | Aktarılan ve bekleyen satırlar sayılır. Oyun içi kontrol insan imzası ve kanıt dosyasının özetiyle kaydedilir |
+
+Bir topluluk çevirisiyle yapılan karşılaştırma jürinin hangi adayı ne sıklıkla seçtiğini ölçer. Bu ölçümden çevirmenin kimliği çıkarılamaz. Komutlar, ölçüm paydaları ve örnek dosyalar uygulama kılavuzundadır. [İş akışı ve ölçüm yöntemi](./skills/game-cultural-localization/references/methodology_and_qa.md)
+
+| Alan | v4.0.0 Özeti |
 |---|---|
 | Çekirdek Mimari | `skills/game-cultural-localization/scripts/gcl/` altında 6 katmanlı SOLID, OOP ve AOP çekirdeği, ince CLI arayüzleri (`<= 260` satır) |
 | Çalışma Ortamı | Tek hedef Python 3.15 (`MIN_PYTHON = (3, 15)`), sıfır harici bağımlılık, `slots=True` veri sınıfları, `StrEnum`, `match / case` |
 | Çok Aileli Kör Jüri | Kaynaktan izole kör dilimler üzerinde Claude, Gemini ve DeepSeek modellerinden oluşan 3 yükselen kademe (`J1`, `J2`, `J3`) |
 | Maliyet ve Token Motoru | `--batch` yarı fiyat kuyrukları, `J3` kuyruk korumalı Gemini `--flex`, istem önbellekleme, tekilleştirme ve `pass2_light` yönlendirmesi |
 | Deterministik Kapılar | Dil kuralı denetçisi, arayüz taşma kontrolü, TextMesh Pro yedek zincirli font tarayıcı, yer tutucu eşliği ve katı YAML aktarımı |
-| Kalite Güvencesi | `400` birim, AST mimari sözleşmesi, Python 3.15 denetimi ve sahte HTTP akış testi |
+| Kalite Güvencesi | `407` birim, AST mimari sözleşmesi, Python 3.15 denetimi ve sahte HTTP akış testi |
 
 ## Sorun
 
@@ -135,7 +151,8 @@ Depo, CI tarafından otomatik denetlenen katı **Semantik Sürümleme (`MAJOR.MI
 
 | Sürüm | Tarih | Odak ve Temel Kazanımlar |
 |---|---|---|
-| **`3.5.0`** (Güncel) | 2026-11-29 | Anahtara göre bağlam seçimi, kalibrasyonda erken durma, kör karşılaştırma ve bağımsız uzman formları |
+| **`4.0.0`** (Güncel) | 2026-11-29 | 15 adımlı iş akışı, canlı koşu ön kontrolleri, sürümlü koşu kayıtları, doğrulanmış dışa aktarım ve iki uzmanla kör değerlendirme |
+| **`3.5.0`** | 2026-11-29 | Anahtara göre bağlam seçimi, kalibrasyonda erken durma, kör karşılaştırma ve bağımsız uzman formları |
 | **`3.4.2`** | 2026-11-28 | Bağımsız eklenti ZIP dosyası, açık kaynaklı Türkçe örnekler ve jüri için girdi token sınırı |
 | **`3.4.1`** | 2026-11-28 | Canlı `--flex` kararlılığı (`flex_exclude_roles`), Google `J3` `medium` çaba (`-%56.6` stres maliyeti), dinamik TMP esnek font kapısı, Pass 2 `2/3` onayı + yedek aday, `ban_hits` yönlendirmesi |
 | **`3.4.0`** | 2026-11-28 | Kalan tüm araçların `%100` SOLID, OOP ve AOP çekirdeğine (`gcl/`) çıkarılması, değişmez karar nesneleri, `RateLimit/Retry/BatchCoalesce` katmanları, `<= 260` satır CLI cephe sınırı |
@@ -178,7 +195,7 @@ Tüm ayrıntılı değişiklik kayıtları [CHANGELOG.md](./CHANGELOG.md) dosyas
 
 ## Farkı Ne
 
-| Yetenek | Düz MT ya da LLM promptu | CAT aracı yapay zekâ eklentileri | Bu paket (`v3.5.0`) |
+| Yetenek | Düz MT ya da LLM promptu | CAT aracı yapay zekâ eklentileri | Bu paket (`v4.0.0`) |
 |---|---|---|---|
 | Kör anadil kulağı denetimi (AST + çalışma zamanı kaynak izolasyonu) | hayır | hayır | evet, `BlindContextView` + `make_blind_slice.py` + AST denetimi |
 | Üç model ailesinden kalibre edilmiş jüriyle ölçülen doğallık | hayır | hayır | evet, `jury.py` ve `eval_critic.py` kalibrasyonu |
@@ -259,7 +276,7 @@ python scripts/budget_report.py out/budget.jsonl --rows 1666 --project-locales 1
 
 | Öğe | Değer |
 |---|---|
-| Sürüm ve Diller | `v3.5.0`, 15 desteklenen dil (`en` + 14 hedef), eşlenen takma adlar (`de` için `de-DE`, `pt_BR` için `pt-BR`, `zh-TW` ve `zh-HK` için `zh-Hant`) |
+| Sürüm ve Diller | `v4.0.0`, 15 desteklenen dil (`en` + 14 hedef), eşlenen takma adlar (`de` için `de-DE`, `pt_BR` için `pt-BR`, `zh-TW` ve `zh-HK` için `zh-Hant`) |
 | Girdi Biçimleri | JSON listesi, JSON sözlüğü, CSV, TSV, Gettext PO (çok satırlı ve çoğul `msgstr`), Unity Localization StringTable `.asset` |
 | Yer Tutucu Stilleri | `auto`, `unity` (`{0}`, `{name}`, Smart Strings), `unreal` (`{Name}`, `\|hpp`), `godot` (`%s`, `{name}`), `icu` (plural ve select), `printf`, `python` |
 | Etiket Stilleri | `tmp` (`<b> <color=> <sprite=> <style=> <link=>`), `html`, `bbcode` (`[b] [color=] [url=]`) |
@@ -286,7 +303,7 @@ Sorun türleri `translationese`, `register`, `tense`, `regional_leak`, `gender_l
 ### Dosya düzeni
 
 ```text
-plugin.json                 Antigravity manifesti (v3.5.0 tek sürüm kaynağı)
+plugin.json                 Antigravity manifesti (v4.0.0 tek sürüm kaynağı)
 README.md, README_TR.md     İngilizce ve Türkçe ürün dokümantasyonu
 CHANGELOG.md                CLI araçlarıyla eşleşen tam sürüm günlüğü
 AGENTS.md, CLAUDE.md        Yapay zekâ ajanlarının başlangıç ve uyum rehberi
@@ -303,7 +320,7 @@ skills/game-cultural-localization/
     dev/                    verify_architecture.py, py315_audit.py, sync_navigation.py, hook_runner.py
   prompts/                  15 dilin yerli denetçi ve Pass 2 promptları ile literal.md
   langpack/                 sources.manifest.json ve 14 kurulu dil paketi
-tests/                      400 birim, yazım stili, Python 3.15 denetim ve mimari sözleşme testi
+tests/                      407 birim, yazım stili, Python 3.15 denetim ve mimari sözleşme testi
 .github/                    Python 3.15 CI iş akışı, issue ve PR şablonları
 ```
 

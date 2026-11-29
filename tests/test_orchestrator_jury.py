@@ -311,7 +311,9 @@ class CliModeTests(unittest.TestCase):
     def test_mode_errors(self):
         with TempDir() as td:
             src = write_json(td / "src.json", [{"key": "A", "en": "Save"}])
-            code, _, err = run_cli("orchestrator_stub.py", "--live", "--locale", "tr-TR", "--input", str(src), "--workdir", str(td / "w"), env_extra=NO_KEYS)
+            context = write_text(td / "CONTEXT_MAP.md", "A neutral menu.")
+            code, _, err = run_cli("orchestrator_stub.py", "--live", "--locale", "tr-TR", "--input", str(src), "--workdir", str(td / "w"),
+                                   "--context-map", str(context), env_extra=NO_KEYS)
             self.assertEqual(code, 2)
             self.assertIn("API_KEY", err)
             code, _, err = run_cli("orchestrator_stub.py", "--dry-run", "--live", "--locale", "tr-TR", "--input", str(src), "--workdir", str(td / "w"),

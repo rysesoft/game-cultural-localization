@@ -1,8 +1,14 @@
 # Changelog
 
-All notable changes to this plugin are documented here. The version number lives in `plugin.json` and `scripts/l10n_common.py`.
+All notable changes to this plugin are documented here. The version number lives in `plugin.json` and `skills/game-cultural-localization/scripts/gcl/domain/errors.py`.
 
 ## [Unreleased]
+
+## [4.0.0] 2026-11-29
+
+- Added a versioned workflow for intake, context, production, validation, export and in-game signoff. Jury runs record stage coverage, cost and the hashes of their current batches. Export checks this evidence and records delivery decisions.
+- Live production requires neutral notes, a completed locale bible and a project ledger. Writer decisions reach both writing passes. Live production caches are isolated from simulations.
+- Calibration records the declared reference origin, the fixed panel mean and a conditional interval by screen or key. Pack promotion requires version matched live evidence. Paired human review now measures final pipeline output against a declared baseline.
 
 ## [3.5.0] 2026-11-29
 

@@ -50,7 +50,12 @@ REWRITES = {"lines": [
 def make_pack(root: Path, measured: bool = True, calibrated: bool = True, secondary: Any = None) -> Path:
     pack = root / "tr-TR"
     pack.mkdir(parents=True)
-    cal = {"gate": {"passed": True}, **({"secondary": {"passed": secondary}} if secondary is not None else {})}
+    write_json(pack / "manifest.json", {"langpack_version": "tr-TR-abc"})
+    cal = {"gate": {"passed": True, "pairwise_min": 0.85, "correct": 26, "comparisons": 27},
+           "pairs": 3, "context_lines": 3, "context_map": "CONTEXT_MAP.md", "locale": "tr-TR", "langpack_version": "tr-TR-abc", "dry_run": False,
+           "reference": {"kind": "studio_approved", "simulated": False, "source_sha256": "a" * 64},
+           "members": [{"tier": t, "family": f, "model": t + f} for t in ("J1", "J2", "J3") for f in "abc"],
+           **({"secondary": {"passed": secondary}} if secondary is not None else {})}
     write_json(pack / "trust_card.json", {"locale": "tr-TR", "langpack_version": "tr-TR-abc", "trust_level": "measured" if measured else "estimated",
                                           "calibration": cal if calibrated else None})
     return pack

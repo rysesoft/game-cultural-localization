@@ -33,6 +33,8 @@ class PipelineState:
     log: list[str] = field(default_factory=list)
     bible: str = ""
     gate: dict[str, Any] = field(default_factory=dict)
+    ledger: str | None = None
+    ledger_prompt: str = ""
 
     def say(self, msg: str) -> None:
         self.log.append(msg)

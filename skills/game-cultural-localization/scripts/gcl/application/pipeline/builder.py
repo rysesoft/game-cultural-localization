@@ -1,15 +1,18 @@
 """Builder Pattern orchestrating Phase 0 through Phase 3 via segregated PipelineHooks."""
 
 import json
+import hashlib
 from dataclasses import dataclass
 from inspect import signature
 from itertools import batched
 from pathlib import Path
-from collections.abc import Sequence
 from typing import Any
+from uuid import uuid4
 
 from gcl.application.jury.policy import EscalationTally
-from gcl.domain.errors import L10nError
+from gcl.aspects.run_files import publish_record, run_access
+from gcl.domain.errors import InputBudgetExceeded, L10nError
+from gcl.domain.workflow import VERSION
 from gcl.ports.context import BlindContextView, WriterContextView
 
 from .config import RESUME_FILE, JuryPipelineOptions, PipelineHooks, PipelineState
@@ -18,6 +21,7 @@ from .dedup import (
     plan_jury_batch, plan_pass1_batch,
 )
 from .stages import send_broken_lines_to_pass2, write_final_batch, write_verdict_doc
+from .workflow_record import coverage, load_ledger, working_rows
 
 __layer__ = "application"
 __pattern__ = "Builder"
@@ -81,45 +85,76 @@ class LocalizationPipelineBuilder:
         self._h = hooks
 
     def run(self, input_path: Path, locale: str, workdir: Path, router: Any, opts: JuryPipelineOptions) -> dict[str, Any]:
-        env = self._prepare(input_path, locale, workdir, router, opts)
+        workdir.mkdir(parents=True, exist_ok=True)
+        with run_access(workdir):
+            record = {"workflow_version": VERSION, "locale": locale, "mode": "simulation" if router.dry_run else "live",
+                      "source_field": opts.src_field, "draft_field": opts.draft_field, "run_id": uuid4().hex, "status": "running"}
+            publish_record(workdir, record)
+            budget_start = len(router.budget.records)
+            try:
+                env = self._prepare(input_path, locale, workdir, router, opts)
+                try:
+                    record["input_sha256"] = hashlib.sha256(input_path.read_bytes()).hexdigest()
+                    result = self._execute(env)
+                    record.update(coverage(env, result))
+                finally:
+                    if env.tm is not None:
+                        env.tm.close()
+            except Exception as exc:
+                record["status"] = "halted" if isinstance(exc, InputBudgetExceeded) else "failed"
+                record["budget"] = self._h.batch_budget(router, budget_start)
+                publish_record(workdir, record)
+                raise
+            record["budget"] = self._h.batch_budget(router, budget_start)
+            publish_record(workdir, record)
+            return {**result, "workflow": record}
+
+    def _execute(self, env: _RunEnv) -> dict:
+        opts, router = env.opts, env.router
         finals: list[Path] = []
         batches: list[dict[str, Any]] = []
         halted: dict[str, Any] | None = None
         step = max(opts.batch_size, len(env.rows)) if (getattr(router, "batch", False) and opts.batch_size >= 200 and env.rows) else opts.batch_size
-        try:
-            for idx, batch_tuple in enumerate(batched(env.rows, step), start=1):
-                batch_info, halted_info, final_path = self._run_batch(env, idx, list(batch_tuple))
-                batches.append(batch_info)
-                if final_path is not None:
-                    finals.append(final_path)
-                if halted_info is not None:
-                    halted = halted_info
-                    break
-        finally:
-            if env.tm is not None:
-                env.tm.close()
+        for idx, batch_tuple in enumerate(batched(env.rows, step), start=1):
+            batch_info, halted_info, final_path = self._run_batch(env, idx, list(batch_tuple))
+            batches.append(batch_info)
+            if final_path is not None:
+                finals.append(final_path)
+            if halted_info is not None:
+                halted = halted_info
+                break
         return self._finalize(env, finals, batches, halted)
 
     def _prepare(self, input_path: Path, locale: str, workdir: Path, router: Any, opts: JuryPipelineOptions) -> _RunEnv:
-        workdir.mkdir(parents=True, exist_ok=True)
         rows = self._h.load_source_rows(input_path, opts.src_field, opts.key_field)
         if not rows:
             raise L10nError(f"{input_path}: no rows to localize")
+        keys = {r.key for r in rows}
+        if len(keys) != len(rows) or any(not r.key.strip() or not r.src.strip() for r in rows):
+            raise L10nError("each source row requires a unique nonempty key and nonempty source")
         if opts.draft_field and not any(str(r.meta.get(opts.draft_field) or "").strip() for r in rows):
             raise L10nError(f"{input_path}: no row holds a draft in the column '{opts.draft_field}'")
-        state = PipelineState(locale, workdir, opts.src_field, opts.src_field, opts.key_field, opts.ph_style, opts.tag_style, gate=dict(opts.gate or {}))
+        state = PipelineState(locale, workdir, opts.src_field, opts.src_field, "key", opts.ph_style, opts.tag_style, gate=dict(opts.gate or {}))
         self._h.preflight(state, rows, list(opts.fonts))
+        state.ledger, decisions = load_ledger(workdir, keys, locale)
+        if not router.dry_run and (not opts.context_map or not state.bible.strip() or not state.ledger):
+            raise L10nError("live runs require --context-map, a completed locale bible and a transcreation ledger in --workdir")
+        if not router.dry_run and any(d["status"] == "open" for d in decisions):
+            raise L10nError("resolve open ledger decisions for this job before a live run")
         packs = Path(opts.langpack_dir) if opts.langpack_dir else self._h.default_langpack_dir()
         pack_dir = packs / locale
         level, version = self._h.trust_level(pack_dir)
         state.say(f"Phase 0: trust level {level}" + (f", language pack {version}" if version else ", no language pack"))
-        tm = self._open_tm(opts.tm_path, state)
+        if decisions:
+            state.ledger_prompt = "\n\n# Transcreation ledger\n" + json.dumps(decisions, ensure_ascii=False)
         prompts = self._prepare_prompts(locale, rows, pack_dir, state, opts, router)
         threshold, _ = self._h.load_threshold(locale, packs)
-        memo = self._h.open_memo(workdir / RESUME_FILE) if opts.resume else None
-        item_memo = self._h.open_memo(workdir / ITEMS_RESUME_FILE) if opts.resume else None
+        prefix = "" if router.dry_run else "live_v1_"
+        memo = self._h.open_memo(workdir / (prefix + RESUME_FILE)) if opts.resume else None
+        item_memo = self._h.open_memo(workdir / (prefix + ITEMS_RESUME_FILE)) if opts.resume else None
         if memo is not None and len(memo):
             state.say(f"Phase 0: resuming, {len(memo)} finished model batches in {RESUME_FILE}")
+        tm = self._open_tm(opts.tm_path, state)
         return _RunEnv(locale, workdir, router, opts, state, rows, pack_dir, level, tm, prompts, threshold, memo, item_memo, EscalationTally())
 
     def _open_tm(self, tm_path: Path | None, state: PipelineState) -> Any:
@@ -155,7 +190,7 @@ class LocalizationPipelineBuilder:
             state.say(f"Phase 0: context map {wctx.source_name}, line notes for {getattr(wctx, 'note_count', 0)} keys" + (", " + locale + " appendix" if wctx.has_appendix else ""))
             if wctx.has_appendix and bctx is not None and not getattr(bctx, "has_jury_view", True):
                 msg = f"Phase 0: {wctx.source_name} has a {locale} appendix but no CONTEXT_MAP.jury.md, jurors may see target language choices"
-                if opts.require_juried_context:
+                if opts.require_juried_context or not router.dry_run:
                     raise L10nError(msg)
                 state.say("WARNING " + msg)
                 router.note(msg)
@@ -163,13 +198,17 @@ class LocalizationPipelineBuilder:
             state.say("Phase 0: no context map given, every later step works without the game's context")
         critic_base, critic_info = self._h.build_critic_prompt(locale, [{"register": r} for r in regs], pack_dir, opts.seed)
         critic_info = dict(critic_info)
+        if not router.dry_run and (not bctx or any(not bctx.line_fields(r.key) for r in rows)):
+            raise L10nError("live runs require neutral context notes for every input key")
         if bctx is not None:
             critic_info["context_map"] = bctx.source_name
             critic_system = bctx.build_system(critic_base)
         else:
             critic_system = critic_base
         p2_system, _unused_pick = self._h.build_pass2_systems(locale, pack_dir, regs, opts.seed)
-        return _PromptBundle(pass1_system, wctx, bctx, critic_base, critic_system, critic_info, p2_system)
+        if state.bible:
+            p2_system += "\n\n# Project bible\n" + state.bible
+        return _PromptBundle(pass1_system + state.ledger_prompt, wctx, bctx, critic_base, critic_system, critic_info, p2_system + state.ledger_prompt)
 
     def _run_batch(self, env: _RunEnv, n: int, batch: list[Any]) -> tuple:
         tag = f"{env.locale}_{n:02d}"
@@ -185,7 +224,8 @@ class LocalizationPipelineBuilder:
             return batch_info, {"batch": n, **res["halted"]}, None
         art = _BatchArtifacts(n, tag, p1, p1_rows, vpath, verdict_doc, res, rec_start, dup_map)
         final, rep, rpath = self._phase2_rewrite(env, art)
-        batch_info.update({"rewrites": rpath.name, "final": final.name, "report": f"changes_{tag}.md", "unresolved": len(rep["unresolved"])})
+        batch_info.update({"rewrites": rpath.name, "final": final.name, "report": f"changes_{tag}.md", "unresolved": len(rep["unresolved"]),
+                           "decisions": sum(bool(line["changed"] or line["status"] == "unresolved") for line in rep["lines"])})
         return batch_info, None, final
 
     def _phase1_batch(self, env: _RunEnv, n: int, batch: list[Any]) -> tuple:
@@ -204,7 +244,7 @@ class LocalizationPipelineBuilder:
         if opts.draft_field:
             env.state.say(f"Phase 1: batch {n:02d} keeps {plan.draft_count} drafts of '{opts.draft_field}' as they are, translates {len(plan.canon_payloads)} empty rows")
         p1 = env.workdir / f"pass1_batch_{n:02d}.json"
-        p1_rows = [{"key": r.key, "category": r.meta.get("category", ""), "speaker": r.meta.get("speaker", ""), opts.src_field: r.src, env.locale: targets[r.key]} for r in batch]
+        p1_rows = working_rows(batch, opts.src_field, env.locale, targets)
         p1.write_text(json.dumps(p1_rows, ensure_ascii=False, indent=2), encoding="utf-8")
         rag = sum(1 for pr in plan.canon_payloads if pr.get("tm"))
         notes: list[str] = []
@@ -223,7 +263,7 @@ class LocalizationPipelineBuilder:
     ) -> tuple:
         opts = env.opts
         blind = env.workdir / f"blind_{tag}.json"
-        jentries = self._h.prepare_blind_slice(p1, blind, env.locale, opts.src_field, opts.key_field)
+        jentries = self._h.prepare_blind_slice(p1, blind, env.locale, opts.src_field, "key")
         info = dict(env.prompts.critic_info)
         if env.prompts.bctx is not None:
             info["context_lines"] = env.prompts.bctx.enrich_entries(jentries)
@@ -266,7 +306,7 @@ class LocalizationPipelineBuilder:
 
     def _phase2_rewrite(self, env: _RunEnv, art: _BatchArtifacts) -> tuple:
         opts = env.opts
-        sources = self._h.load_pass2_sources(art.p1, opts.src_field, env.locale, opts.key_field)
+        sources = self._h.load_pass2_sources(art.p1, opts.src_field, env.locale, "key")
         active_verdicts = [v for v in art.res["verdicts"] if v["key"] not in art.jury_dup_to_canon]
         args = (
             active_verdicts, sources, env.locale, env.router, opts,
@@ -286,7 +326,7 @@ class LocalizationPipelineBuilder:
         applied_n = write_final_batch(final, art.p1_rows, rw, art.res, env.locale)
         kept = sum(1 for l in rw["lines"] if not l["valid"] or l["new"] == l["old"])
         env.state.say(f"Phase 2: batch {art.n:02d} Pass 2 rewrote {applied_n} rows, {kept} kept the old text -> {final.name}")
-        rep = self._h.write_change_report(art.verdict_doc, env.locale, art.n, art.tag, env.workdir, {"lines": rw["lines"]}, {}, env.pack_dir, self._h.batch_budget(env.router, art.rec_start))
+        rep = self._h.write_change_report(art.verdict_doc, env.locale, art.n, art.tag, env.workdir, {"lines": rw["lines"]}, sources, env.pack_dir, self._h.batch_budget(env.router, art.rec_start))
         env.state.say(f"Phase 2: batch {art.n:02d} change report changes_{art.tag}.md ({rep['changed']} changes, {len(rep['unresolved'])} unresolved)")
         return final, rep, rpath
 

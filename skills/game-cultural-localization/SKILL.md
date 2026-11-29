@@ -34,7 +34,7 @@ The cartographer derives three reusable neutral summaries from the master. Use n
 
 ### Executable CLI Tools & Workflow (`scripts/`)
 
-In the installed plugin use `python gcl.py run`, `check`, `export` or `budget` from the package root. Ask for the game or input table and target locale when missing. Keep each game's map, drafts, decisions and output together in a work folder outside both the game and the plugin. The source checkout also contains `tools/package_plugin.py` to build the installable ZIP.
+Start at the package root with `python gcl.py protocol`. Follow its ordered inputs, outputs and gates. `status <workdir> --json` reads the evidence for a specific run. Use `context`, `pack`, `pairs`, `calibrate`, `run`, `check`, `report`, `review`, `export`, `budget` and `attest` there. `providers`, `tm`, `fonts` and `ui` expose the supporting tools. Ask for the game or input table and target locale when missing. Keep each game's map, drafts, decisions and output together in a work folder outside both the game and the plugin. The source checkout also contains `tools/package_plugin.py` to build the installable ZIP.
 The full flag reference and the exit codes are in [CLI_REFERENCE.md](./scripts/CLI_REFERENCE.md).
 * [make_blind_slice.py](./scripts/make_blind_slice.py) strips the source column from a string table (JSON dict or list, CSV, TSV, PO) and writes the key, context and target only slice the blind critic is allowed to read.
 * [validate_critique.py](./scripts/validate_critique.py) validates a `critique_<locale>_<batch>.json` file against the fixed critique schema (optionally cross-checking keys against the slice).

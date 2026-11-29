@@ -27,6 +27,7 @@ from llm_tasks import (  # noqa: E402
     BatchMemo, add_model_args, default_budget_path, make_router, pass2_candidates, pick_candidates, score_entries,
 )
 from prompt_templates import render_contrastive, render_prompt  # noqa: E402
+from gcl.domain.evidence import approved_examples
 from warmup_loader import REGISTERS, load_warmup, render_warmup  # noqa: E402
 
 TOOL = "pass2_rewrite"
@@ -89,7 +90,7 @@ def build_systems(locale: str, pack_dir: Path, registers: Sequence[str], *, warm
         cfile = pack_dir / "contrastive.json"
         if cfile.is_file():
             data = load_json_data(cfile)
-            contrast = render_contrastive(data.get("pairs", []) if isinstance(data, dict) else [], count=6, seed=seed)
+            contrast = render_contrastive(approved_examples(data, locale), count=6, seed=seed)
     return (render_prompt("pass2", locale, warmup=warm, contrastive=contrast),
             render_prompt("critic", locale, warmup=warm, contrastive=contrast))
 

@@ -224,7 +224,7 @@ class BuildTests(unittest.TestCase):
             for name in ("manifest.json", "trust_card.json", "roundtrip_threshold.json", "LICENSES.md", "local/.gitignore"):
                 self.assertTrue((pack / name).is_file(), name)
             trust = json.loads((pack / "trust_card.json").read_text(encoding="utf-8"))
-            self.assertEqual((trust["trust_level"], trust["basis"]), ("measured", "professional_reference"))
+            self.assertEqual((trust["trust_level"], trust["basis"]), ("estimated", "professional_reference"))
             self.assertEqual(len(trust["known_limits"]), 6)
             lic = (pack / "LICENSES.md").read_text(encoding="utf-8")
             self.assertIn("Godot like", lic)

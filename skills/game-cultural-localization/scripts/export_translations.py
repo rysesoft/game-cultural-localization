@@ -22,6 +22,10 @@ from gcl.infrastructure.formats.export_decisions import (  # noqa: E402
     DECISIONS, apply_decisions, collect_inputs, dispatch_non_unity_export, hold_back_broken, load_finals,
 )
 from gcl.infrastructure.formats.io_utils import game_root  # noqa: E402
+from gcl.aspects.run_files import run_access, update_stages
+from gcl.domain.workflow import RUN_RECORD
+from uuid import uuid4
+from gcl.infrastructure.formats.io_utils import load_json_data
 from gcl.infrastructure.formats.json_format import export_json  # noqa: E402,F401
 from gcl.infrastructure.formats.po_format import export_po, po_quote  # noqa: E402,F401
 from gcl.infrastructure.formats.project_config import apply_config  # noqa: E402
@@ -98,10 +102,21 @@ def main() -> int:
         raise L10nError(f"--out {out_dir} lies inside the game project {root.name}, the export never writes into a game project")
     if any(out_dir.resolve() == t.resolve().parent for t in templates):
         raise L10nError("--out must not be the folder of a template, the export never overwrites the game's own files")
-    finals, reports = collect_inputs(Path(args.input), locale, args.changes)
+    inp = Path(args.input)
+    if inp.is_file() and (inp.parent / RUN_RECORD).is_file():
+        raise L10nError("export a recorded workflow by passing its run directory")
+    record = None
     sources: dict[str, str] = {}
-    final = load_finals(finals, locale, args.dst_field, args.key_field, sources)
-    decided = apply_decisions(final, reports)
+    if inp.is_dir() and ((inp / RUN_RECORD).exists() or (inp / ".workflow.lock").exists()):
+        with run_access(inp):
+            finals, reports = collect_inputs(inp, locale, args.changes)
+            record = load_json_data(inp / RUN_RECORD)
+            final = load_finals(finals, locale, locale, "key", sources, record["source_field"])
+            decided = apply_decisions(final, reports)
+    else:
+        finals, reports = collect_inputs(inp, locale, args.changes)
+        final = load_finals(finals, locale, args.dst_field, args.key_field, sources)
+        decided = apply_decisions(final, reports)
     held = hold_back_broken(final, sources, args.placeholder_style, args.tag_style)
     out_dir.mkdir(parents=True, exist_ok=True)
     dst_field = args.dst_field or locale
@@ -125,7 +140,7 @@ def main() -> int:
         + (f", {unchanged} Unity table(s) already hold every text and were not written" if unchanged else ""),
     ]
     if decided["undecided"]:
-        lines.append(f"  without a decision (final text kept): {', '.join(decided['undecided'][:10])}")
+        lines.append(f"  awaiting a decision on {', '.join(decided['undecided'][:10])}")
     if held:
         lines.append(f"  held back, placeholders or tags differ from the source line (the game keeps its text): {len(held)}")
         lines += [f"    {k}: {'. '.join(p)}" for k, p in list(held.items())[:10]]
@@ -135,10 +150,16 @@ def main() -> int:
         lines.append(f"  report lines whose key is not in the final files: {len(decided['unknown'])}")
     lines.append(f"  Exit code: {exit_code}")
     payload = {
+        "workflow_version": record["workflow_version"] if record else None, "mode": record["mode"] if record else "untracked",
         "tool": TOOL, "version": __version__, "locale": locale, "files": files, "placed": placed, "unchanged_tables": unchanged,
         "accepted": decided["accepted"], "rejected": decided["rejected"], "undecided": decided["undecided"],
         "not_placed": not_placed, "held_back": held, "unknown_report_keys": decided["unknown"], "exit_code": exit_code,
     }
+    if record:
+        update_stages(inp, record["run_id"], {"decision": "pending" if decided["undecided"] else "resolved",
+                      "export": "findings" if exit_code else "completed", "in_game": "awaiting_check", "regression": "separate_step"},
+                      {"delivery_id": uuid4().hex, "in_game": None, "regression": None,
+                       "delivery": {k: payload[k] for k in ("accepted", "rejected", "undecided", "placed", "not_placed", "held_back", "exit_code")}})
     emit_report("\n".join(lines), payload, args.json, args.output)
     return exit_code
 

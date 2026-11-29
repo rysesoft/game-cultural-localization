@@ -17,13 +17,13 @@ from gcl.application.evaluation.calibration_protocol import (
 from gcl.application.tasks.concrete_tasks import pairwise_choices, score_entries
 from gcl.application.tasks.prompts import INSTRUCTIONS
 from gcl.domain.errors import L10nError
+from gcl.domain.evidence import PAIRWISE_MIN, bounded_interval
 from gcl.ports.storage import MemoRepository
 
 __layer__ = "application"
 __pattern__ = "Application Service and Strategy"
 __owns__ = "weighted kappa, contrastive pair splitting, blind seat calibration and summary gates"
 
-PAIRWISE_MIN = 0.85
 NATIVE_MEAN_MIN = 4.5
 ROBOT_MEAN_MAX = 3.0
 DEFAULT_SEED = 1234
@@ -262,6 +262,14 @@ def run_critic_evaluation(router: Any, locale: str, tiers: Sequence[str], opts: 
         for m in router.jury(tier):
             unique.setdefault(m.model, (tier, m))
     cache, gate, disagreements, position = _calibrate_models(router, locale, unique, pw, entries, opts, native_side)
+    screens = [str(p.get("screen_id") or p.get("screen") or "").strip() for p in opts.pairs]
+    if all(screens):
+        groups, unit = screens, "screen"
+    elif any(screens) or (ctx and any(ctx.line(p["key"]).get("screen") for p in opts.pairs)):
+        groups, unit = ["unknown"] * len(screens), "incomplete_screen_inventory"
+    else:
+        groups, unit = list(native_side), "key"
+    gate["uncertainty"] = bounded_interval(gate["pairwise_mean"], groups, unit)
     passed = gate["passed"]
     members = _member_metrics(tiers, router, cache, native_side, meta if passed else {}, opts.pairs)
     secondary = all(

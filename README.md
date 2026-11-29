@@ -2,22 +2,38 @@
 
 **AI translated game text usually reads correct and still sounds translated. This plugin makes it sound native.** Built on a clean six layer Python 3.15 core (`domain`, `ports`, `aspects`, `application`, `infrastructure`, `composition`), it transforms machine drafts and raw translations into natural spoken game copy across 15 locales, backed by a blind three family LLM jury, automated token and cost optimization, and deterministic engine gates. Targeted at Antigravity, Claude Code, Gemini CLI, Cursor, Codex, and standalone LLM pipelines.
 
-[![Release v3.5.0](https://img.shields.io/badge/release-v3.5.0-6f42c1.svg)](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.5.0) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Offline tests](https://img.shields.io/badge/tests-offline-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#specification) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#supported-languages) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#specification) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Release v4.0.0](https://img.shields.io/badge/release-v4.0.0-6f42c1.svg)](https://github.com/rysesoft/game-cultural-localization/releases/tag/v4.0.0) [![CI](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml/badge.svg)](https://github.com/rysesoft/game-cultural-localization/actions/workflows/tests.yml) [![Offline tests](https://img.shields.io/badge/tests-offline-2ea44f.svg)](./tests/README.md) [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](#specification) [![Architecture SOLID + AOP](https://img.shields.io/badge/architecture-SOLID%20%2B%20AOP-0969da.svg)](./docs/architecture/NAVIGATION.md) [![Languages 15](https://img.shields.io/badge/languages-15-success.svg)](#supported-languages) [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#specification) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 [Türkçe README](./README_TR.md) | [Architecture Map](./docs/architecture/NAVIGATION.md) | [CLI Reference](./skills/game-cultural-localization/scripts/CLI_REFERENCE.md) | [Methodology](./skills/game-cultural-localization/references/methodology_and_qa.md) | [Changelog](./CHANGELOG.md) | Maintained by [Rysesoft](https://github.com/rysesoft).
 
-**[Download the installable ZIP](https://github.com/rysesoft/game-cultural-localization/releases/download/v3.5.0/game-cultural-localization-3.5.0.zip)** · [Release notes](https://github.com/rysesoft/game-cultural-localization/releases/tag/v3.5.0)
+**[Download the installable ZIP](https://github.com/rysesoft/game-cultural-localization/releases/download/v4.0.0/game-cultural-localization-4.0.0.zip)** · [Release notes](https://github.com/rysesoft/game-cultural-localization/releases/tag/v4.0.0)
 
 ## At a Glance
 
-| Pillar | Specification in v3.5.0 |
+### Localization workflow
+
+From the checkout root, run `python gcl.py protocol` for the ordered inputs, outputs and gates. Run `python gcl.py status <workdir>` for evidence from an individual job.
+
+| Order | Work | Gate |
+|---|---|---|
+| 1 | Freeze the source and locale. Map the game code, scenes and screens | Unique keys and owner clarification of ambiguous uses |
+| 2 | Derive the neutral narrow, medium and broad summaries. Prepare the locale bible and ledger | Live preflight checks a neutral use note for every key, a completed bible and a ledger |
+| 3 | Read the pack evidence level. Run blind calibration when measuring the pack | The declared studio reference, full live jury and fixed threshold must match the pack version |
+| 4 | Translate or review a draft, run the blind jury and rewrite routed lines | Each batch records verdicts, final texts and unresolved keys |
+| 5 | Check language rules, expansion, placeholders, tags and supplied fonts | Technical findings block delivery. The record identifies font coverage |
+| 6 | Accept or reject proposed changes. For a quality study, obtain two independent reviews on the same screens | Rate meaning and naturalness separately. Both candidates can be acceptable |
+| 7 | Export reviewed batches to a copy and check the playable build and regressions | Record placement counts, held keys, reviewer signoff and the hash of the evidence file |
+
+A comparison with a community translation measures preference on the sampled alternatives. Translator identity requires independent provenance. [Workflow and measurement guide](./skills/game-cultural-localization/references/methodology_and_qa.md)
+
+| Pillar | Specification in v4.0.0 |
 |---|---|
 | Core Architecture | 6 layer SOLID, OOP, and AOP core under `skills/game-cultural-localization/scripts/gcl/` with thin CLI facades (`<= 260` lines) |
 | Runtime Requirement | Single target Python 3.15 (`MIN_PYTHON = (3, 15)`), zero third party dependencies, slotted dataclasses, `StrEnum`, `match / case` |
 | Blind Multi-Family Jury | Three escalating tiers (`J1`, `J2`, `J3`) combining Claude, Gemini, and DeepSeek over strict target only slices |
 | Cost & Token Engine | `--batch` half price queues, Gemini `--flex` with `J3` stall exclusion, prompt cache priming, deduplication, and `pass2_light` routing |
 | Deterministic Gates | Locale rules linter, UI length expansion guard, TextMesh Pro fallback glyph scanner, token parity check, strict YAML export |
-| Quality Verification | `400` automated unit, AST architecture contract, Python 3.15 audit, and mock HTTP streaming tests |
+| Quality Verification | `407` automated unit, AST architecture contract, Python 3.15 audit, and mock HTTP streaming tests |
 
 ## The Problem
 
@@ -135,7 +151,8 @@ This repository follows strict **Semantic Versioning (`MAJOR.MINOR.PATCH`)** wit
 
 | Release | Date | Theme and Key Capabilities |
 |---|---|---|
-| **`3.5.0`** (Current) | 2026-11-29 | Context selection by key, early calibration exit, blind comparisons and independent reviewer packets |
+| **`4.0.0`** (Current) | 2026-11-29 | 15-step workflow, live preflight, versioned run records, verified export and paired human review |
+| **`3.5.0`** | 2026-11-29 | Context selection by key, early calibration exit, blind comparisons and independent reviewer packets |
 | **`3.4.2`** | 2026-11-28 | Standalone plugin ZIP, public Turkish corpus and an input token allowance for the jury |
 | **`3.4.1`** | 2026-11-28 | Live `--flex` stability (`flex_exclude_roles`), Google `J3` `medium` effort (`-56.6%` stress cost), lenient dynamic TMP font gates, Pass 2 `2/3` recheck + runner-up fallback, `ban_hits` routing |
 | **`3.4.0`** | 2026-11-28 | `100%` SOLID, OOP & AOP extraction of all remaining tools (`gcl/`), immutable verdict aggregates, `RateLimit/Retry/BatchCoalesce` aspects, `<= 260` line CLI facade cap |
@@ -178,7 +195,7 @@ Full commit by commit notes live in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Why This Is Different
 
-| Capability | Plain MT or LLM prompt | CAT tool AI plugins | This suite (`v3.5.0`) |
+| Capability | Plain MT or LLM prompt | CAT tool AI plugins | This suite (`v4.0.0`) |
 |---|---|---|---|
 | Blind native ear critique (AST + runtime enforced source isolation) | no | no | yes, `BlindContextView` + `make_blind_slice.py` + AST contract check |
 | Native quality measured by a calibrated three family jury | no | no | yes, `jury.py` with `eval_critic.py` calibration |
@@ -259,7 +276,7 @@ python scripts/budget_report.py out/budget.jsonl --rows 1666 --project-locales 1
 
 | Item | Value |
 |---|---|
-| Release & Locales | `v3.5.0`, 15 supported locales (`en` + 14 targets), aliases mapped (`de` to `de-DE`, `pt_BR` to `pt-BR`, `zh-TW` and `zh-HK` to `zh-Hant`) |
+| Release & Locales | `v4.0.0`, 15 supported locales (`en` + 14 targets), aliases mapped (`de` to `de-DE`, `pt_BR` to `pt-BR`, `zh-TW` and `zh-HK` to `zh-Hant`) |
 | Input Formats | JSON list, JSON dict, CSV, TSV, Gettext PO (multi line and plural `msgstr`), Unity Localization StringTable `.asset` |
 | Placeholder Styles | `auto`, `unity` (`{0}`, `{name}`, Smart Strings), `unreal` (`{Name}`, `\|hpp`), `godot` (`%s`, `{name}`), `icu` (plural and select), `printf`, `python` |
 | Tag Styles | `tmp` (`<b> <color=> <sprite=> <style=> <link=>`), `html`, `bbcode` (`[b] [color=] [url=]`) |
@@ -286,7 +303,7 @@ Issue types are `translationese`, `register`, `tense`, `regional_leak`, `gender_
 ### File layout
 
 ```text
-plugin.json                 Antigravity manifest (v3.5.0 source of truth)
+plugin.json                 Antigravity manifest (v4.0.0 source of truth)
 README.md, README_TR.md     English and Turkish product documentation
 CHANGELOG.md                Full release log mapped cleanly to CLI tools
 AGENTS.md, CLAUDE.md        AI coding agent onboarding and non-negotiable guardrails
@@ -303,7 +320,7 @@ skills/game-cultural-localization/
     dev/                    verify_architecture.py, py315_audit.py, sync_navigation.py, hook_runner.py
   prompts/                  Native critic and Pass 2 prompts for all 15 locales plus literal.md
   langpack/                 sources.manifest.json and 14 built language packs
-tests/                      400 automated unit, style, Python 3.15 audit and architecture contract tests
+tests/                      407 automated unit, style, Python 3.15 audit and architecture contract tests
 .github/                    CI workflow on Python 3.15, issue and PR templates
 ```
 

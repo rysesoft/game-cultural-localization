@@ -25,6 +25,7 @@ from l10n_common import (  # noqa: E402
 )
 import lqa_linter  # noqa: E402
 from prompt_templates import render_contrastive, render_prompt  # noqa: E402
+from gcl.domain.evidence import approved_examples
 from roundtrip_check import load_threshold, roundtrip_evidence  # noqa: E402
 from warmup_loader import REGISTERS, load_warmup, render_warmup  # noqa: E402
 
@@ -92,7 +93,7 @@ def build_system_prompt(
         cfile = pack_dir / "contrastive.json"
         if shots and cfile.is_file():
             data = load_json_data(cfile)
-            pairs = data.get("pairs", []) if isinstance(data, dict) else []
+            pairs = approved_examples(data, locale)
             contrast = render_contrastive(pairs, count=shots, seed=seed)
             info["shots"] = contrast.count("✓")
         mf = pack_dir / "manifest.json"

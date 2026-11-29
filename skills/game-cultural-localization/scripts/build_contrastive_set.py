@@ -23,6 +23,7 @@ Python 3.15, standard library only.
 """
 
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -39,6 +40,7 @@ from l10n_common import (  # noqa: E402
 from build_language_pack import LANGPACK_DIR, infer_register, norm_text  # noqa: E402
 from llm_tasks import add_model_args, default_budget_path, make_router, translate_rows  # noqa: E402
 from prompt_templates import render_prompt  # noqa: E402
+from gcl.domain.evidence import REFERENCE_KINDS
 
 TOOL = "build_contrastive_set"
 DEFAULT_MIN_PAIRS = 30
@@ -65,7 +67,8 @@ def load_reference_rows(path: Path, locale: str, src_field: str = "en", dst_fiel
             continue
         category = str(r.meta.get("register") or r.meta.get("category") or "")
         out.append({"key": r.key, "en": r.src, "native": r.dst, "register": infer_register(category, r.dst, "game"),
-                    "speaker": str(r.meta.get("speaker") or ""), "archetype": str(r.meta.get("archetype") or "")})
+                    "speaker": str(r.meta.get("speaker") or ""), "archetype": str(r.meta.get("archetype") or ""),
+                    "screen": str(r.meta.get("screen_id") or r.meta.get("screen") or "")})
     return out
 
 
@@ -98,6 +101,8 @@ def build_contrastive(rows: Sequence[dict[str, Any]], locale: str, robot_provide
         pairs.append({"key": r["key"], "en": r["en"], "native": r["native"], "robot": rb,
                       "unknown": {m: unknown[m][r["key"]] for m in unknown}, "register": r["register"],
                       "speaker": r["speaker"], "archetype": r["archetype"]})
+        if r.get("screen"):
+            pairs[-1]["screen"] = r["screen"]
     stats = {"rows": len(rows), "pairs": len(pairs), "dropped": dropped,
              "robot_model": getattr(robot_provider, "model", "?"), "unknown_models": list(unknown_providers)}
     return pairs, stats
@@ -107,6 +112,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog=TOOL, description="Build contrastive.json (native / robot / unknown lines) from a professional reference table")
     add_input_argument(ap, "Reference table with key, en and the professional target (CSV / TSV / JSON / PO)")
     ap.add_argument("--locale", required=True, help="Target locale")
+    ap.add_argument("--reference-kind", choices=REFERENCE_KINDS, default="unverified", help="Declared origin of the reference translations")
     ap.add_argument("--out", default=None, help="Output JSON (default: langpack/<locale>/contrastive.json)")
     ap.add_argument("--src-field", default="en", help="Source column (default en)")
     ap.add_argument("--dst-field", default=None, help="Professional target column (default: the locale code, then dst, target)")
@@ -129,6 +135,9 @@ def main() -> int:
     locale, _v = normalize_locale(args.locale)
     out = Path(args.out) if args.out else LANGPACK_DIR / locale / "contrastive.json"
     rows = load_reference_rows(Path(args.input), locale, args.src_field, args.dst_field, args.key_field)
+    source_hash = hashlib.sha256(Path(args.input).read_bytes()).hexdigest()
+    if len({r["key"] for r in rows}) != len(rows):
+        raise L10nError("reference contains duplicate keys")
     if not rows:
         raise L10nError(f"{args.input}: no row has both an English source and a target")
     router = make_router(args, ["literal"] + ([] if args.no_unknown else ["pass1"]), default_budget_path(out))
@@ -141,6 +150,7 @@ def main() -> int:
     selected = select_rows(rows, args.limit, args.seed)
     pairs, stats = build_contrastive(selected, locale, router.for_role("literal"), unknown, args.batch_size)
     payload_file = {"locale": locale, "source_ref": Path(args.input).name, "seed": args.seed, "limit": args.limit,  # no local path in a shipped file
+                    "reference": {"kind": args.reference_kind, "source_sha256": source_hash, "simulated": router.dry_run},
                     "generated_with": {"robot": stats["robot_model"], "unknown": stats["unknown_models"], "prompt": "prompts/literal.md"},
                     "pairs": pairs}
     out.parent.mkdir(parents=True, exist_ok=True)

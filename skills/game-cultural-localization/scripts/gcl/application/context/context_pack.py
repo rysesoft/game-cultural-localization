@@ -153,12 +153,15 @@ def load_context(map_path: Path | None, locale: str = "", keys: Sequence[str] | 
     map_path = Path(map_path)
     text = _map_text(map_path)
     notes = _load_notes(map_path.with_name("line_notes.json"))
-    selected = _job_map(map_path, keys, notes) if keys is not None else map_path
+    master = map_path.with_name("CONTEXT_MAP.md") if map_path.name in SUMMARY_FILES else map_path
+    selected = _job_map(master, keys, notes) if keys is not None else map_path
+    if map_path.name in SUMMARY_FILES:
+        _map_text(master)
+        if selected.name in SUMMARY_FILES and SUMMARY_FILES.index(map_path.name) > SUMMARY_FILES.index(selected.name):
+            selected = map_path
     profiled = selected.name in SUMMARY_FILES
     if selected != map_path:
         text = _map_text(selected)
-    elif profiled:
-        _map_text(map_path.with_name("CONTEXT_MAP.md"))
     stem = "CONTEXT_MAP" if profiled else map_path.stem
     appendix_path = map_path.with_name(f"{stem}.{locale}.md") if locale else None
     appendix = _read_utf8(appendix_path).lstrip("\ufeff") if appendix_path is not None and appendix_path.is_file() else ""

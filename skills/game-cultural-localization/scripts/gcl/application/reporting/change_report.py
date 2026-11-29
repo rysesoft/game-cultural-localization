@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from gcl.domain.errors import L10nError
+from gcl.domain.evidence import measured
 from gcl.domain.house_style import sanitize_prose
 
 __layer__ = "application"
@@ -15,8 +16,8 @@ __owns__ = "trust levels, confidence scoring, change report JSON assembly and ho
 
 TIER_BASE = {"J1": 0.90, "J2": 0.80, "J3": 0.70, "deliberation": 0.60}
 TRUST_TEXT = {
-    "measured": "Measured against a professional reference translation",
-    "estimated": "Estimated from proxy signals (language pack installed, no professional reference)",
+    "measured": "Measured jury preference on the studio approved calibration sample",
+    "estimated": "Estimated from the installed language pack pending qualifying calibration",
     "rule_based": "Rule based only (no language pack installed)",
 }
 STATUS_ORDER = ("critical", "unresolved", "rewrite", "rewrite_light", "pass")
@@ -43,7 +44,9 @@ def trust_level(pack_dir: Path) -> tuple[str, str | None]:
     trust = _read_json(card)
     version = trust.get("langpack_version")
     cal = trust.get("calibration") or {}
-    if trust.get("trust_level") == "measured" and (cal.get("gate") or {}).get("passed"):
+    manifest = pack_dir / "manifest.json"
+    current = _read_json(manifest).get("langpack_version") if manifest.is_file() else None
+    if current == version and trust.get("trust_level") == "measured" and measured(cal, pack_dir.name, version):
         return "measured", version
     return "estimated", version
 
@@ -147,6 +150,7 @@ def build_report(
     lines.sort(key=lambda l: (STATUS_ORDER.index(l["status"]) if l["status"] in STATUS_ORDER else 9, -l["confidence"], l["key"]))
     secondary = secondary_passed(pack_dir) if level == "measured" else None
     header = {
+        "confidence_basis": "routing_heuristic",
         "trust_level": level, "trust_text": TRUST_TEXT[level] + (". " + SECONDARY_FAILED if secondary is False else ""),
         "secondary_passed": secondary, "langpack_version": version or doc.get("langpack_version"),
         "budget": budget, "jury_stats": doc.get("stats", {}), "halted": doc.get("halted"), "notes": doc.get("notes", []),

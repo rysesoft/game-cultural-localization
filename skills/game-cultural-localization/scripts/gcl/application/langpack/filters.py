@@ -15,6 +15,7 @@ from gcl.application.gates.lint_chain import lint_rows
 from gcl.application.tasks.concrete_tasks import backtranslate_rows, score_entries
 from gcl.application.tasks.prompts import word_count
 from gcl.domain.errors import __version__
+from gcl.domain.evidence import measured
 from gcl.domain.lint_models import LintOptions, Rule
 from gcl.domain.models import Row
 from gcl.ports.formats import TokenParityPort
@@ -318,17 +319,18 @@ def write_pack(spec: PackWriteSpec, existing_trust: dict[str, Any] | None = None
     }
     (spec.pack / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     old_trust = existing_trust or {}
+    calibration = old_trust.get("calibration") if old_trust.get("langpack_version") == version else None
     trust = {
         "locale": spec.locale, "langpack_version": version,
-        "trust_level": "measured" if spec.has_reference else "estimated",
+        "trust_level": "measured" if measured(calibration, spec.locale, version) else "estimated",
         "basis": "professional_reference" if spec.has_reference else "proxy_signals",
         "sources": {"bundle": [r["id"] for r in spec.records if r["license_class"] == "bundle"],
                     "local": [r["id"] for r in spec.records if r["license_class"] == "local"]},
         "rows": {"bundle": len(lines["bundle"]), "local": len(lines["local"]), "by_register": by_reg},
         "filters_out": {k: v.get("out", v.get("rows_in")) for k, v in spec.filters.items()},
         "roundtrip": {"min_words": spec.min_words, "registers": list(spec.registers)},
-        "calibration": old_trust.get("calibration"),
-        "native_review": old_trust.get("native_review", {"done": False}),
+        "calibration": calibration,
+        "native_review": old_trust.get("native_review", {"done": False}) if old_trust.get("langpack_version") == version else {"done": False},
         "known_limits": KNOWN_LIMITS,
     }
     (spec.pack / "trust_card.json").write_text(json.dumps(trust, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

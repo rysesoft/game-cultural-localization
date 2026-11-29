@@ -18,6 +18,10 @@ The agent reads the game and builds a context map. An announcement needs its aud
 
 ## Run your first check
 
+Run `python gcl.py protocol` from the package root to see every step, required input and evidence of completion. For a live run prepare neutral use notes for every key, a completed locale bible and the CSV or JSON transcreation ledger in the run folder. Run `python gcl.py status ../job/trial/tr-TR` to see what actually ran.
+
+Use `gcl.py review compare` for a blinded comparison of final output against a declared reference. `gcl.py pairs` and `gcl.py calibrate` measure jury preference separately. After export and in-game verification, `gcl.py attest` attaches the reviewer's signoff and evidence digest. [Method and measurement rules](./skills/game-cultural-localization/references/methodology_and_qa.md)
+
 For a CSV table with columns `key,en,tr-TR`, run the command below from the package root. This check runs without a model.
 
 ```sh

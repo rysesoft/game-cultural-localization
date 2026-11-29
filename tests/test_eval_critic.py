@@ -32,7 +32,7 @@ def make_pack(root: Path) -> Path:
     pack.mkdir(parents=True)
     write_text(pack / "warmup.jsonl", "".join(json.dumps({"text": f"Hadi gidelim {i}!", "register": "dialogue_casual", "source": "reference",
                                                           "license_class": "bundle"}, ensure_ascii=False) + "\n" for i in range(10)))
-    write_json(pack / "trust_card.json", {"locale": "tr-TR", "calibration": None})
+    write_json(pack / "trust_card.json", {"locale": "tr-TR", "langpack_version": "tr-TR-abc", "calibration": None})
     write_json(pack / "manifest.json", {"langpack_version": "tr-TR-abc"})
     return pack
 
@@ -130,7 +130,8 @@ class EvaluateTests(unittest.TestCase):
         for k in ("tier", "family", "model", "pairwise_accuracy", "native_mean", "robot_mean", "unknown_mean", "n"):
             self.assertIn(k, m)
         self.assertEqual((m["pairwise_accuracy"], m["native_mean"], m["robot_mean"], m["n"]), (1.0, 5.0, 2.0, 16))
-        self.assertEqual(rep["gate"], {"pairwise_min": 0.85, "pairwise_mean": 1.0, "correct": 96,
+        self.assertEqual(rep["gate"]["uncertainty"]["clusters"], 16)
+        self.assertEqual({k: v for k, v in rep["gate"].items() if k != "uncertainty"}, {"pairwise_min": 0.85, "pairwise_mean": 1.0, "correct": 96,
                                        "comparisons": 96, "models": 6, "passed": True})
         self.assertTrue(rep["secondary"]["passed"])
         self.assertEqual(rep["inter_family_kappa"], 1.0)
@@ -366,9 +367,12 @@ class CliTests(unittest.TestCase):
         from unittest import mock
         with TempDir() as td:
             pack = make_pack(td / "packs")
-            c = write_json(td / "c.json", cset())
+            reference = {"kind": "studio_approved", "simulated": False, "source_sha256": "a" * 64}
+            c = write_json(td / "c.json", {**cset(), "reference": reference})
+            context = write_text(td / "CONTEXT_MAP.md", "An experienced pilot speaks to a trainee.")
+            write_json(td / "line_notes.jury.json", {p["key"]: {"screen": "hangar"} for p in cset()["pairs"]})
             args = [str(c), "--locale", "tr-TR", "--keep-mixed-robots", "--langpack-dir",
-                    str(pack.parent), "--json", "--cache", str(td / "cache.json")]
+                    str(pack.parent), "--json", "--context-map", str(context), "--cache", str(td / "cache.json")]
             code, out, err = run_cli("eval_critic.py", *args, "--dry-run", env_extra=NO_KEYS)
             self.assertEqual(code, 0, err)
             self.assertTrue(json.loads(out)["dry_run"])
@@ -388,6 +392,9 @@ class CliTests(unittest.TestCase):
             self.assertIs(calibration["dry_run"], False)
             self.assertTrue(calibration["gate"]["passed"])
             self.assertEqual(calibration["source"], c.name)
+            trust = json.loads((pack / "trust_card.json").read_text(encoding="utf-8"))
+            self.assertEqual(trust["trust_level"], "measured")
+            self.assertEqual(len(calibration["sample"]["keys_sha256"]), 64)
 
     def test_deterministic_and_exit_1(self):
         with TempDir() as td:

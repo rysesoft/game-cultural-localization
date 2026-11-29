@@ -184,6 +184,9 @@ def main() -> int:
     args = (ap := build_parser()).parse_args()
     resolve_input(ap, args)
     cfg = load_config(Path(args.config)) if args.config else {}
+    from gcl.infrastructure.formats.io_utils import game_root
+    if game_root(Path(args.workdir)):
+        raise L10nError("choose a run directory outside the game project")
     locale, _v = normalize_locale(args.locale)
     modes = [m for m, on in (("--dry-run", args.dry_run), ("--live", args.live), ("--provider", bool(args.provider))) if on]
     if len(modes) > 1:
@@ -199,9 +202,11 @@ def main() -> int:
     if args.dry_run or args.live:
         from llm_tasks import make_router
         workdir = Path(args.workdir)
+        cmap_val = args.context_map or cfg.get("context_map")
+        if args.live and not cmap_val:
+            raise L10nError("live runs require --context-map before model access")
         args.budget_log = args.budget_log or str(workdir / "budget.jsonl")
         router = make_router(args, ["pass1", "pass2", "roundtrip", "J1", "J2", "J3"])
-        cmap_val = args.context_map or cfg.get("context_map")
         from gcl.domain.errors import InputBudgetExceeded
         try:
             result = run_jury_pipeline(

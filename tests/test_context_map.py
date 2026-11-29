@@ -722,6 +722,7 @@ class ContextInPromptTests(unittest.TestCase):
                 self.assertIn("APPENDIX-TR", pack.system("writer", writer=True))
                 self.assertEqual(pack.line("Open"), {"screen": "settings"})
                 self.assertEqual(pack.line("Open", writer=True), {"notes": "writer evidence"})
+            self.assertEqual(bcm.load_context(master.with_name("CONTEXT_MAP.narrow.md"), keys=["Plot"]).source, "CONTEXT_MAP.broad.md")
             master.with_name("CONTEXT_MAP.narrow.md").unlink()
             self.assertEqual(bcm.load_context(master, keys=["Open"]).source, "CONTEXT_MAP.medium.md")
             master.with_name("CONTEXT_MAP.broad.md").unlink()

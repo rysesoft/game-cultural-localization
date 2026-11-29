@@ -2,6 +2,7 @@
 """Calibrate jury members against the contrastive set CLI facade."""
 
 import argparse
+import hashlib
 import json
 import sys
 from collections.abc import Sequence
@@ -23,6 +24,8 @@ from l10n_common import (  # noqa: E402
 from llm_tasks import BatchMemo, add_model_args, default_budget_path, make_router, pairwise_choices, score_entries  # noqa: E402
 from prompt_templates import render_contrastive, render_prompt  # noqa: E402
 from gcl.application.evaluation.calibration_protocol import PROTOCOL  # noqa: E402
+from gcl.domain.evidence import REFERENCE_KINDS, approved_reference, measured
+from gcl.aspects.run_files import publish_record
 from warmup_loader import REGISTERS, load_warmup, render_warmup  # noqa: E402
 
 TOOL = "eval_critic"
@@ -55,8 +58,11 @@ def evaluate(
     """Run critic calibration via gcl.application.evaluation keeping full compatibility."""
     regs = sorted({p.get("register") for p in pairs if p.get("register") in REGISTERS}) or list(REGISTERS)
     warm_text = ""
+    norm = lambda s: " ".join(s.casefold().split())
+    held_out = {norm(p[k]) for p in pairs for k in ("native", "robot")}
+    shots_pairs = [p for p in shots_pairs if all(norm(p[k]) not in held_out for k in ("native", "robot"))]
     if warmup and pack_dir is not None and ((pack_dir / "warmup.jsonl").is_file() or (pack_dir / "local" / "warmup.jsonl").is_file()):
-        warm_text = render_warmup(load_warmup(pack_dir, regs, warmup_count, seed))
+        warm_text = render_warmup([r for r in load_warmup(pack_dir, regs, warmup_count, seed) if norm(r["text"]) not in held_out])
     system = render_prompt("critic", locale, warmup=warm_text, contrastive=render_contrastive(shots_pairs, count=len(shots_pairs), seed=seed))
     if context is not None and context.text:
         system = context.system(system)
@@ -77,6 +83,9 @@ def evaluate(
 def _member_lines(rep: dict[str, Any]) -> list[str]:
     gate = rep["gate"]
     out = [f"  Jury mean {gate['pairwise_mean']:.2%} ({gate['correct']}/{gate['comparisons']}, {gate['models']} distinct models)"]
+    interval = gate["uncertainty"]
+    if interval["lower"] is not None:
+        out.append(f"  Conditional 95% interval {interval['lower']:.2%} to {interval['upper']:.2%} across {interval['clusters']} {interval['unit']} units")
     for m in rep["members"]:
         mark = "ok " if m["pairwise_accuracy"] >= rep["gate"]["pairwise_min"] else "LOW"
         tail = (
@@ -100,7 +109,7 @@ def _member_lines(rep: dict[str, Any]) -> list[str]:
     return out
 
 
-def _update_trust_card(pack_dir: Path, report: dict[str, Any], evald: Sequence[dict[str, Any]], dropped: Sequence[dict[str, Any]], version: str | None, input_name: str) -> None:
+def _update_trust_card(pack_dir: Path, report: dict[str, Any], evald: Sequence[dict[str, Any]], dropped: Sequence[dict[str, Any]], version: str | None, input_name: str) -> str:
     main_rep = report.get("with_warmup", report)
     if main_rep.get("dry_run") is not False:
         raise L10nError("a trust card update requires a live calibration report")
@@ -108,9 +117,12 @@ def _update_trust_card(pack_dir: Path, report: dict[str, Any], evald: Sequence[d
     if not card.is_file():
         raise L10nError(f"{card} not found; build the pack first")
     trust = load_json_data(card)
+    if trust.get("langpack_version") != version or load_json_data(pack_dir / "manifest.json").get("langpack_version") != version:
+        raise L10nError("the language pack changed during calibration")
     trust["calibration"] = {
         "dry_run": False, "gate": main_rep["gate"], "secondary": main_rep["secondary"], "pairs": len(evald),
-        "members": [{k: m.get(k) for k in ("tier", "model", "pairwise_accuracy", "pairwise_short", "pairwise_long", "native_mean", "robot_mean")}
+        "locale": main_rep["locale"], "reference": report["reference"], "sample": report["sample"],
+        "members": [{k: m.get(k) for k in ("tier", "family", "model", "pairwise_accuracy", "pairwise_short", "pairwise_long", "native_mean", "robot_mean")}
                     for m in main_rep["members"]],
         "dropped_mixed_robots": len(dropped), "short_pairs": sum(1 for p in evald if is_short(p)),
         "inter_family_kappa": main_rep["inter_family_kappa"], "intra_family_kappa": main_rep["intra_family_kappa"],
@@ -119,7 +131,9 @@ def _update_trust_card(pack_dir: Path, report: dict[str, Any], evald: Sequence[d
         "langpack_version": version, "source": input_name,
         "context_map": main_rep.get("context_map"), "context_lines": main_rep.get("context_lines", 0),
     }
-    card.write_text(json.dumps(trust, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    trust["trust_level"] = "measured" if measured(trust["calibration"], main_rep["locale"], version) else "estimated"
+    publish_record(pack_dir, trust, card.name)
+    return trust["trust_level"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -157,6 +171,8 @@ def main() -> int:
     tiers = [t.strip() for t in args.tiers.split(",") if t.strip()]
     if not tiers:
         ap.error("--tiers must include at least one jury tier")
+    if len(set(tiers)) != len(tiers):
+        ap.error("--tiers must list each selected tier once")
     if any(t not in ("J1", "J2", "J3") for t in tiers):
         raise L10nError(f"unknown tier in '{args.tiers}'; known: J1, J2, J3")
     if args.update_trust_card and set(tiers) != {"J1", "J2", "J3"}:
@@ -169,19 +185,35 @@ def main() -> int:
         ap.error("--position-sample must be nonnegative")
     if args.workers < 1:
         raise L10nError("--workers must be 1 or more")
-    _data, pairs = load_pairs(Path(args.input))
+    data, pairs = load_pairs(Path(args.input))
+    if data.get("locale", locale) != locale:
+        raise L10nError("contrastive set locale differs from the requested locale")
+    ref = data.get("reference", {"kind": "unverified"})
+    if not isinstance(ref, dict) or ref.get("kind") not in REFERENCE_KINDS:
+        raise L10nError("invalid reference provenance")
     pack_dir = (Path(args.langpack_dir) if args.langpack_dir else LANGPACK_DIR) / locale
     version = load_json_data(pack_dir / "manifest.json").get("langpack_version") if (pack_dir / "manifest.json").is_file() else None
-    shots, evald = split_shots(pairs, args.shots, args.limit, args.seed)
+    if args.update_trust_card and (not approved_reference(ref) or data.get("locale") != locale or not args.context_map or not version):
+        raise L10nError("updating a trust card requires studio_approved live pairs, a locale, a versioned pack and --context-map")
+    if args.update_trust_card:
+        card = load_json_data(pack_dir / "trust_card.json")
+        if card.get("locale") != locale or card.get("langpack_version") != version:
+            raise L10nError("trust card does not match the locale and version of the pack")
+    shots, evald = split_shots(pairs, args.shots if approved_reference(ref) else 0, args.limit, args.seed)
     dropped = [] if args.keep_mixed_robots else [p for p in evald if mixed_robot(p)]
     evald = [p for p in evald if p not in dropped]
     if not evald:
         raise L10nError("every evaluated pair has a literal line with untranslated English words, pass --keep-mixed-robots for dry-run")
+    context = load_context(Path(args.context_map), locale, [p["key"] for p in evald]) if args.context_map else None
+    if context and context.appendix and not context.jury_text.strip():
+        raise L10nError("a writer appendix requires a separate blind context view")
+    if args.update_trust_card and any(not context.line(p["key"]) for p in evald):
+        raise L10nError("every measured pair requires a neutral context note")
     router = make_router(args, tiers, default_budget_path(Path(args.input)))
     kw = {
         "pack_dir": pack_dir, "seed": args.seed, "warmup_count": args.warmup_count, "pairwise_min": args.pairwise_min,
         "langpack_version": version, "workers": args.workers, "store": Path(args.cache) if args.cache else None, "position_sample": args.position_sample,
-        "context": load_context(Path(args.context_map), locale, [p["key"] for p in evald]) if args.context_map else None, "include_unknown": args.include_unknown,
+        "context": context, "include_unknown": args.include_unknown,
     }
     if args.compare_warmup:
         with_w = evaluate(router, locale, tiers, evald, shots, warmup=True, **kw)
@@ -196,10 +228,18 @@ def main() -> int:
         report = evaluate(router, locale, tiers, evald, shots, warmup=not args.no_warmup, **kw)
         lines = [f"Critic calibration {locale}: {len(evald)} pairs, {len(shots)} held out as few-shots, warm-up {'on' if report['warmup'] else 'off'}" + (f", {len(dropped)} pairs with an untranslated literal line left out" if dropped else "")] + _member_lines(report)
         gate = report["gate"]
+    report["reference"] = ref
+    report["metric"] = "reference_preference"
+    report["sample"] = {"dataset_sha256": hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest(),
+                        "keys_sha256": hashlib.sha256(json.dumps([p["key"] for p in evald], ensure_ascii=False).encode()).hexdigest(),
+                        "seed": args.seed, "tiers": tiers, "limit": args.limit, "requested_shots": args.shots,
+                        "keep_mixed_robots": args.keep_mixed_robots}
+    lines.insert(0, f"Reference preference on {ref['kind']} text")
     if router.dry_run:
         lines.insert(0, "Dry run with simulated jury responses.")
     if args.update_trust_card:
-        _update_trust_card(pack_dir, report, evald, dropped, version, Path(args.input).name)
+        report["trust_level"] = _update_trust_card(pack_dir, report, evald, dropped, version, Path(args.input).name)
+        lines.append(f"  Pack evidence level {report['trust_level']}")
     exit_code = EXIT_OK if gate["passed"] else EXIT_FINDINGS
     main_rep = report.get("with_warmup", report)
     if main_rep.get("context_map"):

@@ -18,6 +18,10 @@ Ajan oyun kodunu ve tablolarını okuyarak bağlam haritasını hazırlar. Bir d
 
 ## Terminalden ilk kontrol
 
+Paketi açtığınız klasörde `python gcl.py protocol` her adımın girdisini, çıktısını ve geçiş koşulunu gösterir. Canlı koşu için her anahtarın tarafsız kullanım notunu hazırlayın. Doldurulmuş dil kılavuzunu ve CSV veya JSON karar defterini koşu klasörüne koyun. `python gcl.py status ../job/trial/tr-TR` o koşuda gerçekleşen adımları gösterir.
+
+`gcl.py review compare` son çeviriyi ve kökeni belirtilen referansı iki uzmana kör değerlendirme için hazırlar. `gcl.py pairs` ve `gcl.py calibrate` jürinin referansı seçme oranını ölçer. Dışa aktarım ve oyun içi doğrulamadan sonra `gcl.py attest` değerlendiren kişinin onayını ve kanıt dosyasının özetini kaydeder. [Yöntem ve ölçüm kuralları](./skills/game-cultural-localization/references/methodology_and_qa.md)
+
 Bir CSV tablosunun sütunları `key,en,tr-TR` olsun. Aşağıdaki komutu paketin kökünden çalıştırın. Bu kontrol model çağırmaz.
 
 ```sh

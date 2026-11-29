@@ -9,6 +9,7 @@ pwsh tests/run_all.ps1          # runs the suite on Python 3.15 (LocalAppData Py
 
 | Module | Covers |
 |---|---|
+| `test_workflow_standard.py` | versioned workflow, live preflight, concurrent use, stale and tampered batches, custom columns, source provenance, clustered uncertainty, paired quality and unresolved decisions |
 | `test_human_review.py` | isolated reviewer packets, screen holdout exclusions, frozen inputs, distinct reviewers, error counts, zero denominators and CLI exit codes |
 | `test_plugin_package.py` | Builds the distribution and runs check, jury dry run, budget and export from a clean external directory. |
 | `test_common.py` | locale aliases, placeholder styles (unity/unreal/godot/icu/printf/python, `%` false positives, ICU nesting), rich-text tags (full TMP set, order, colour names, BBCode), visual width (NFC, zero-width, ambiguous), PO (multi-line, plural, fuzzy, msgctxt, CRLF), loaders (BOM, delimiter sniffing, column validation, JSON shapes, Unity YAML), glossary layouts, config |

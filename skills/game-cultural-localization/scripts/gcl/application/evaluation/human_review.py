@@ -8,6 +8,7 @@ from typing import Any
 
 from gcl.application.rewrite.tournament import DEFAULT_STATUSES
 from gcl.domain.errors import L10nError
+from gcl.domain.evidence import REFERENCE_KINDS, bounded_interval
 from gcl.domain.models import LineStatus
 
 __layer__ = "application"
@@ -48,8 +49,10 @@ def prepare(cohort: dict, seed: int) -> tuple[dict, dict[str, dict]]:
     prior_ids = {s.strip().casefold() for s in prior}
     public, private = [], {}
     for i, row in enumerate(random.Random(seed).sample(rows, len(rows))):
-        key, screen, status = (_required(row, f) for f in ("key", "screen", "status"))
-        if status not in LineStatus:
+        key, screen = (_required(row, f) for f in ("key", "screen"))
+        comparison = cohort.get("purpose") == "final_comparison"
+        status = None if comparison else _required(row, "status")
+        if not comparison and status not in LineStatus:
             raise L10nError(f"unknown jury status for {key}")
         if cohort["design"] == "holdout" and (screen.casefold() in prior_ids or not row.get("screenshot")):
             raise L10nError(f"holdout needs an unused screen and a screenshot for {key}")
@@ -60,8 +63,13 @@ def prepare(cohort: dict, seed: int) -> tuple[dict, dict[str, dict]]:
         private[rid] = {"key": key, "status": status, "screen": screen,
                         "length": "short" if len(content["source"].split()) <= 3 else "long",
                         "content_hash": _digest(content)}
+        if comparison:
+            private[rid].update(pair=row["pair"], origin=row["origin"])
     study = {"version": 1, "locale": locale, "design": cohort["design"], "cases": private,
              "development_screens": sorted(prior_ids)}
+    if cohort.get("purpose") == "final_comparison":
+        study.update(purpose="final_comparison", mode=cohort["mode"], reference_kind=cohort["reference_kind"],
+                     run_input_sha256=cohort["run_input_sha256"], run_id=cohort["run_id"])
     study_id = _digest(study)
     packets = {}
     for slot in SLOTS:
@@ -112,6 +120,55 @@ def _metrics(counts: Counter) -> dict:
             "good_sent_to_rewrite": _rate(counts["good_rewrite"], counts["good_pass"] + counts["good_rewrite"])}
 
 
+def comparison_cohort(cohort: dict, record: dict, candidates: dict, sources: dict) -> dict:
+    """Pair the same source in a frozen reference cohort with the output of a normal run."""
+    if record.get("locale") != cohort.get("locale") or record.get("draft_field"):
+        raise L10nError("comparison requires a matching locale and a normal run from source without supplied drafts")
+    if cohort.get("reference_kind") not in REFERENCE_KINDS:
+        raise L10nError("declare reference_kind for the baseline")
+    if cohort.get("design") == "holdout" and (record.get("used_tm") or record.get("writer_appendix")):
+        raise L10nError("use a clean holdout run without translation memory or a target reference appendix")
+    paired, seen = [], set()
+    for i, row in enumerate(cohort["rows"]):
+        if not isinstance(row, dict):
+            raise L10nError("expected a comparison row")
+        key = _required(row, "key")
+        if key in seen or key not in candidates or sources.get(key) != row.get("source"):
+            raise L10nError(f"duplicate, missing or mismatched comparison key {key}")
+        seen.add(key)
+        for origin, target in (("baseline", row.get("target")), ("pipeline", candidates[key])):
+            paired.append({**row, "key": f"{i}/{origin}", "pair": key, "origin": origin, "target": target})
+    return {**cohort, "rows": paired, "mode": record["mode"], "purpose": "final_comparison",
+            "run_input_sha256": record["input_sha256"], "run_id": record["run_id"]}
+
+
+def _compare(study: dict, a: dict, b: dict) -> dict:
+    pairs, groups = {}, {}
+    for rid, case in study["cases"].items():
+        left, right = _quality(a[rid]), _quality(b[rid])
+        pairs.setdefault(case["pair"], {})[case["origin"]] = left if left == right else "unclear"
+        groups[case["pair"]] = case["screen"]
+    table = dict.fromkeys(("both_good", "pipeline_only", "baseline_only", "both_bad", "inconclusive"), 0)
+    screens = []
+    for key, pair in pairs.items():
+        if "unclear" in pair.values():
+            table["inconclusive"] += 1
+            continue
+        screens.append(groups[key])
+        good = [origin for origin, result in pair.items() if result == "good"]
+        cell = "both_good" if len(good) == 2 else (good[0] + "_only" if good else "both_bad")
+        table[cell] += 1
+    n = len(screens)
+    delta = (table["pipeline_only"] - table["baseline_only"]) / n if n else None
+    return {"study_id": study["study_id"], "purpose": study["purpose"], "locale": study["locale"],
+            "design": study["design"], "mode": study["mode"], "reference_kind": study["reference_kind"],
+            "pairs": len(pairs), "agreed_pairs": n, "paired_outcomes": table,
+            "pipeline_acceptable": _rate(table["both_good"] + table["pipeline_only"], n),
+            "baseline_acceptable": _rate(table["both_good"] + table["baseline_only"], n),
+            "paired_difference": delta, "conditional_interval": bounded_interval(delta or 0, screens, "screen", -1, 1),
+            "exact_reviewer_agreement": {axis: _rate(sum(a[r][i] == b[r][i] for r in a), len(a)) for i, axis in enumerate(AXES)}}
+
+
 def score(study: dict, first: dict, second: dict) -> dict:
     if not isinstance(study, dict) or _digest({k: v for k, v in study.items() if k != "study_id"}) != study.get("study_id"):
         raise L10nError("study manifest changed")
@@ -120,6 +177,8 @@ def score(study: dict, first: dict, second: dict) -> dict:
         raise L10nError("expected one review from each slot")
     if _required(first, "reviewer").casefold() == _required(second, "reviewer").casefold():
         raise L10nError("two distinct reviewer identifiers are required")
+    if study.get("purpose") == "final_comparison":
+        return _compare(study, a, b)
     counts, by_length, by_status = Counter(), {}, {}
     agreement = Counter()
     for rid, case in study["cases"].items():

@@ -1,4 +1,16 @@
-# CLI Reference. game-cultural-localization scripts (v3.5.0)
+# CLI Reference. game-cultural-localization scripts (v4.0.0)
+
+## Workflow commands at the package root
+
+`python gcl.py protocol [--json]` lists the stable stage identifiers, phase, command, input, output and gate. `python gcl.py status WORKDIR [--json]` reads the current `workflow_run.json`. A status query exits 1 for incomplete processing, technical findings or pending decisions. Manual stages show their own state.
+
+`python gcl.py run TABLE --locale LOCALE --context-map MAP --workdir RUN --live` requires neutral notes covering each key, a filled `RUN/<locale>_BIBLE.md` and one UTF-8 `RUN/transcreation_ledger.csv` or `.json`. A header-only CSV or an empty JSON array records a ledger with no applicable decisions. Provide `--font` to measure glyph coverage. Dry runs and live runs use separate caches. The run record identifies which mode produced the results. Use one work directory per active job. Read batch finals using the directory when exporting or preparing a comparison.
+
+`python gcl.py review compare COHORT RUN STUDY` pairs each cohort baseline with the corresponding final output of a normal run from source. Input rows require `key`, `source`, `target`, `screen` and neutral `context`. Use `reference_kind` and the same `locale`, `design`, `development_screens` and screenshot rules as `review prepare`. Only issue the two reviewer directories. After both returned forms are complete use `review score STUDY/private.json FORM_A FORM_B --run RUN` to attach the result to that run. The JSON records both acceptable, only pipeline acceptable, only baseline acceptable, both rejected and inconclusive pairs. Exit 1 means some pairs remain inconclusive.
+
+`python gcl.py attest RUN in_game --reviewer ID --evidence FILE` records a human signoff on a completed live export. Use `regression` after the in-game check. Re-exporting invalidates both signoffs. Keep the evidence file with the build. The run stores its SHA256 and the reviewer's identifier.
+
+Calibration records the normalized dataset digest, ordered sample key digest, seed, tier selection and screening options. The change report labels its line confidence as a routing heuristic. Interpret probability estimates only after separate validation against human decisions.
 
 All tools live in `skills/game-cultural-localization/scripts/`, need **Python 3.15 with the standard
 library only**, run on Windows, macOS and Linux, force UTF-8 console output and share one
@@ -402,9 +414,12 @@ Reads the studio's professional reference table (`key`, `en`, the target column,
 | `--limit` / `--seed` | seeded subset of N rows (default all rows, seed 1234) |
 | `--batch-size` | rows per model call, default 100 with a character budget |
 | `--min-pairs` | exit 1 when fewer usable pairs result, default 30 |
+| `--reference-kind` | declared origin, one of `studio_approved`, `community`, `model_generated` or `unverified` (default). The file records the source hash and whether alternatives were simulated |
 | `--providers-config`, `--dry-run`, `--fake-scenario`, `--budget-log` | model access, the budget log defaults to `budget.jsonl` next to `--out` (or `langpack/.cache/` inside the bundled langpack folder) |
 
-Output (`contrastive.json`). `{locale, source_ref, seed, limit, generated_with, pairs[{key, en, native, robot, unknown{model id: text}, register, speaker, archetype}]}`.
+Supply a stable `screen_id` column for screen-level inference. A declared `screen` column also serves as the group identifier. Use the same ID for every occurrence on the same screen. Free-form descriptions in the context map alone cannot identify independent screen clusters.
+
+Output (`contrastive.json`). `{locale, source_ref, reference, seed, limit, generated_with, pairs[{key, en, native, robot, unknown, register, speaker, archetype, screen?}]}`.
 
 Exit codes. 0 set written. 1 set written with fewer usable pairs than `--min-pairs`. 2 usage or input error, including a missing API key.
 
@@ -438,7 +453,7 @@ Exit codes. Check mode 0 no suspect, 1 at least one line at or above the thresho
 
 ```
 python eval_critic.py loc_work/reference/contrastive.json --locale tr-TR --dry-run --json
-python eval_critic.py loc_work/reference/contrastive.json --locale tr-TR --langpack-dir loc_work/langpack --update-trust-card
+python eval_critic.py loc_work/reference/contrastive.json --locale tr-TR --context-map loc_work/context/CONTEXT_MAP.md --langpack-dir loc_work/langpack --update-trust-card
 ```
 
 Each distinct model compares the same pairs. A model shared by two tiers contributes once to the arithmetic mean. The gate uses the unrounded results. Individual member strengths on short and long lines remain visible. If the jury mean falls below the threshold, the run finishes before any absolute scoring calls.
@@ -470,7 +485,7 @@ The system prompt is `prompts/critic.<locale>.md` with a seeded warm-up sample f
 | `--include-unknown` | score raw strong model `unknown` lines during calibration too (off by default to save calibration calls) |
 | `--cache` | JSON file that keeps the answers of every finished model under a signature of model, tier, prompt and items. When one model fails the others are kept and the run stops with a hint, the same command then only calls the missing models. Every finished batch is also kept in `<cache stem>.batches.json` next to it, so a model stopped halfway by a rate limit or a provider queue resumes at the batch where it stopped. Keep both out of the shipped pack, for example in `loc_work/` |
 | `--context-map` | `CONTEXT_MAP.md` of the game. The map joins the critic prompt and every pair and entry gets the neutral fields of its line note from `line_notes.json` next to the map (screen, element, player action, inserted text, room, speaker, listener, register). The locale appendix `CONTEXT_MAP.<locale>.md` is never read here, it holds the studio's own choices and would hand the jurors the answer key. The report and the trust card name the map and count the pairs with line context |
-| `--update-trust-card` | store a live evaluation of J1, J2 and J3 at the fixed 0.85 threshold under `calibration` in the existing trust card. A partial selection, a different threshold or `--dry-run` exits with usage error 2 before evaluation |
+| `--update-trust-card` | store a live evaluation of J1, J2 and J3 at the fixed 0.85 threshold. Requires a version matched trust card, studio approved live pairs with a source hash and neutral context notes for the evaluated keys |
 | `--providers-config`, `--dry-run`, `--fake-scenario`, `--budget-log` | model access |
 
 The report includes member accuracies and `gate{pairwise_min, pairwise_mean, correct, comparisons, models, passed}`. `unanimous_disagreements` lists each pair where every model picked the alternative, with its key, both target texts and the neutral line context for human review. These rows appear only in the evaluation report. When the gate fails, `secondary.skipped` is true and score means, kappa and `secondary.passed` are null.

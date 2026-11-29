@@ -56,11 +56,13 @@ class DistributionTests(unittest.TestCase):
                 self.assertEqual(version.returncode, 0, version.stderr)
                 self.assertIn(meta["version"], version.stdout)
             for args in (
+                ["protocol", "--json"],
                 ["check", str(table), "--locale", "tr-TR", "--src-field", "en", "--dst-field", "tr-TR", "--fail-on-error"],
                 ["run", str(table), "--locale", "tr-TR", "--draft-field", "tr-TR", "--context-map", str(job / "CONTEXT_MAP.md"),
                  "--workdir", "trial", "--dry-run"],
                 ["budget", "trial/budget.jsonl"],
                 ["export", "trial", "--locale", "tr-TR", "--template", str(table), "--dst-field", "tr-TR", "--out", "export"],
+                ["status", "trial", "--json"],
             ):
                 if args[0] == "run":
                     (job / "CONTEXT_MAP.md").write_text("The menu starts a game. The radio plays music.", encoding="utf-8")
