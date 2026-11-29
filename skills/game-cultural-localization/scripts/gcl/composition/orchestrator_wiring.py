@@ -31,7 +31,7 @@ class OrchestratorCallbacks:
     default_langpack_dir: Callable[[], Path]
     load_warmup: Callable[..., Any]
     render_warmup: Callable[[Any], str]
-    load_context: Callable[[Path, str], Any]
+    load_context: Callable[[Path, str, Sequence[str]], Any]
     load_threshold: Callable[..., Any]
     translate_rows: Callable[..., dict[str, str]]
     prepare_blind_slice: Callable[[Path, Path, str, str, str], list[dict[str, Any]]]
@@ -94,7 +94,7 @@ def build_orchestrator_hooks(cb: OrchestratorCallbacks) -> PipelineHooks:
         load_warmup_sample=lambda pd, regs, cnt, sd: cb.load_warmup(pd, regs, cnt, sd),
         render_warmup=cb.render_warmup,
         system_prompt=system_prompt,
-        load_context_views=lambda cm, loc: _CONTAINER.split_context_pack(cb.load_context(cm, loc)),
+        load_context_views=lambda cm, loc, keys: _CONTAINER.split_context_pack(cb.load_context(cm, loc, keys)),
         load_threshold=cb.load_threshold,
         translate_rows=cb.translate_rows,
         prepare_blind_slice=cb.prepare_blind_slice,

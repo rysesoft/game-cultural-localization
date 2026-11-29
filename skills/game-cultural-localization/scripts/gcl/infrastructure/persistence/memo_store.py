@@ -17,8 +17,9 @@ __owns__ = "atomic JSON and zstd persistence for batch memoization and resume"
 class AtomicJsonMemoRepository:
     """Thread safe MemoRepository storing completed batch answers atomically in JSON or .zst."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, namespace: str = "") -> None:
         self.path = Path(path)
+        self._namespace = namespace
         self._lock = threading.Lock()
         self.hits = 0
         self._data: dict[str, Any] = {}
@@ -41,6 +42,8 @@ class AtomicJsonMemoRepository:
 
     def make_key(self, *parts: Any) -> str:
         """MemoRepository interface method delegating to AtomicJsonMemoRepository.key."""
+        if self._namespace:
+            return self.key(self._namespace, *parts)
         return self.key(*parts)
 
     def get(self, key: str) -> Any | None:

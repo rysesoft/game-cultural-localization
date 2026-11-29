@@ -16,6 +16,7 @@ from gcl.application.context import (  # noqa: E402
     APPENDIX_HEADER, JUROR_FIELDS, JURY_MAP, JURY_NOTES, MAP_HEADER, WRITER_FIELDS,
     ContextPack, check_leak, load_context, render_summary, summary, target_only_words,
 )
+from gcl.application.context.context_pack import SUMMARY_FILES  # noqa: E402
 from gcl.infrastructure.unity_scan import (  # noqa: E402
     ASSET_EXTS, CODE_LINES_PER_FIELD, THIS, TRACE_NOTE, UNASSIGNED, USE_SITES_PER_KEY,
     _CsFile, _HOLE, _Str, _mask_cs, _render, build_slices, check_slices, find_unity_root,
@@ -90,7 +91,8 @@ def _leak_main(args: argparse.Namespace) -> int:
             continue
     if rows is None:
         raise L10nError(f"{ref}: no '{args.locale}' column")
-    res = check_leak(load_context(Path(args.context_map), args.locale), rows)
+    master = Path(args.context_map)
+    res = check_leak(load_context(master, args.locale), rows)
     exit_code = EXIT_FINDINGS if res["words"] or res["quoted_source_lines"] else EXIT_OK
     lines = [
         f"Leak check of the jurors' view ({res['view']}) against {ref.name}: {res['notes']} line notes, "
@@ -98,6 +100,15 @@ def _leak_main(args: argparse.Namespace) -> int:
         f"{len(res['quoted_source_lines'])} quoted source lines"
     ]
     lines.extend(f"  {w} {n}x, first in {first}" for w, n, first in res["words"][:15])
+    if master.name == "CONTEXT_MAP.md":
+        for name in SUMMARY_FILES:
+            path = master.with_name(name)
+            if path.is_file():
+                audit = check_leak(load_context(path, args.locale), rows)
+                res.setdefault("summaries", {})[name] = audit
+                lines.append(f"  {name}: {len(audit['words'])} distinct words, {len(audit['quoted_source_lines'])} quoted lines")
+                if audit["words"] or audit["quoted_source_lines"]:
+                    exit_code = EXIT_FINDINGS
     lines.append(f"  Exit code: {exit_code}")
     emit_report("\n".join(lines), {"tool": TOOL, "version": __version__, **res, "exit_code": exit_code}, args.json, args.output)
     return exit_code

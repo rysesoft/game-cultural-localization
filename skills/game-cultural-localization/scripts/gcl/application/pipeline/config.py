@@ -82,7 +82,7 @@ class PipelineHooks:
     load_warmup_sample: Callable[[Path, list[str], int, int], list[dict[str, Any]]]
     render_warmup: Callable[[Any], str]
     system_prompt: Callable[..., str]
-    load_context_views: Callable[[Path, str], Any]
+    load_context_views: Callable[[Path, str, Sequence[str]], Any]
     load_threshold: Callable[[str, Path], Any]
     translate_rows: Callable[..., dict[str, str]]
     prepare_blind_slice: Callable[[Path, Path, str, str, str], list[dict[str, Any]]]

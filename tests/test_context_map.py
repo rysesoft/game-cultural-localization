@@ -703,6 +703,53 @@ class ContextInPromptTests(unittest.TestCase):
             with self.assertRaises(L10nError):
                 bcm.load_context(put(td / "bad" / "CONTEXT_MAP.md", "map"))
 
+    def test_context_summary_routing_and_blindness(self):
+        with TempDir() as td:
+            master = self._map(td)
+            notes = {"Menu:Open": {"context_level": "narrow", "notes": "writer evidence"},
+                     "Quest": {"context_level": "medium"}, "Plot": {"context_level": "broad"}}
+            put(master.with_name("line_notes.json"), json.dumps(notes))
+            put(master.with_name("line_notes.jury.json"), json.dumps({"Menu:Open": {"screen": "settings", "notes": "private"}}))
+            for level in ("narrow", "medium", "broad"):
+                put(master.with_name(f"CONTEXT_MAP.{level}.md"), f"English {level} view.")
+            for keys, expected in ((["Open"], "narrow"), (["Open", "Quest"], "medium"),
+                                   (["Plot", "Open"], "broad"), (["Unknown"], "broad")):
+                pack = bcm.load_context(master, "tr-TR", keys)
+                self.assertEqual(pack.source, f"CONTEXT_MAP.{expected}.md")
+                self.assertIn(f"English {expected} view.", pack.system("critic"))
+                self.assertNotIn("MAP-TEXT", pack.system("critic"))
+                self.assertNotIn("APPENDIX-TR", pack.system("critic"))
+                self.assertIn("APPENDIX-TR", pack.system("writer", writer=True))
+                self.assertEqual(pack.line("Open"), {"screen": "settings"})
+                self.assertEqual(pack.line("Open", writer=True), {"notes": "writer evidence"})
+            master.with_name("CONTEXT_MAP.narrow.md").unlink()
+            self.assertEqual(bcm.load_context(master, keys=["Open"]).source, "CONTEXT_MAP.medium.md")
+            master.with_name("CONTEXT_MAP.broad.md").unlink()
+            with self.assertRaisesRegex(L10nError, "missing CONTEXT_MAP.broad"):
+                bcm.load_context(master, keys=["Unknown"])
+            put(master.with_name("line_notes.jury.json"), "{}")
+            with self.assertRaisesRegex(L10nError, "neutral line notes"):
+                bcm.load_context(master.with_name("CONTEXT_MAP.medium.md"))
+
+    def test_jury_cli_selects_summary_and_master_audits_it(self):
+        with TempDir() as td:
+            master = self._map(td)
+            put(master.with_name("line_notes.json"), '{"K": {"context_level": "medium"}}')
+            put(master.with_name("line_notes.jury.json"), '{"K": {"screen": "menu"}}')
+            put(master.with_name("CONTEXT_MAP.jury.md"), "A menu.")
+            summary = put(master.with_name("CONTEXT_MAP.medium.md"), "A separate menu on a different screen.")
+            blind = put(td / "blind.json", '{"entries": [{"key": "K", "target": "Aç"}]}')
+            verdict = td / "verdict.json"
+            code, _, err = run_cli("jury.py", str(blind), "--locale", "tr-TR", "--dry-run", "--langpack-dir",
+                                   str(td / "empty"), "--out", str(verdict), "--context-map", str(master), env_extra=NO_KEYS)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(json.loads(verdict.read_text(encoding="utf-8"))["prompt"]["context_map"], summary.name)
+            ref = put(td / "reference.csv", "key,en,tr-TR\nK,A separate menu on a different screen.,Aç\n")
+            code, out, _ = run_cli("build_context_map.py", "--check-leak", "--context-map", str(master),
+                                   "--reference", str(ref), "--locale", "tr-TR", "--json")
+            self.assertEqual(code, 1)
+            self.assertTrue(json.loads(out)["summaries"][summary.name]["quoted_source_lines"])
+
     def test_jurors_read_the_english_view_and_the_leak_check_finds_the_answer_key(self):
         # the first map was written in Turkish by scouts who had read the studio's Turkish, so the jurors saw the studio's words
         with TempDir() as td:
@@ -751,6 +798,10 @@ class ContextInPromptTests(unittest.TestCase):
             blob = json.dumps(items)
             self.assertIn("contract letter", blob)
             self.assertNotIn("SCOUT-NOTE", blob)
+            self.assertFalse(any(p["key"] in blob for p in pairs))
+            for item in items:
+                field, prefix = ("id", "p") if "id" in item else ("key", "s")
+                self.assertRegex(item[field], rf"^{prefix}[0-9]{{5}}$")
 
     def test_jury_cli_records_the_map(self):
         with TempDir() as td:

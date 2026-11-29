@@ -41,7 +41,7 @@ Your prompt always names.
 
 1. **Load the skill and the active playbook first.**
    - Read `SKILL.md` of the `game-cultural-localization` skill, then read **only** `references/<locale>.md` for the assigned locale (including its **Golden Voice Anchors**, tagged with the five project-independent archetypes A1 to A5 defined in `SKILL.md`).
-   - Read `CONTEXT_MAP.md` before the first line, then the ledger and `<LOCALE>_BIBLE.md` when they are supplied. For every key look up its line notes in the map. Where it shows, what the player is doing, what sits next to it and who speaks.
+   - Read the selected map summary before the first line, or `CONTEXT_MAP.md` for a legacy project, then the ledger and `<LOCALE>_BIBLE.md` when they are supplied. For every key look up its line notes in the map. Where it shows, what the player is doing, what sits next to it and who speaks.
    - Never load other locales' playbooks. Keep context lean.
 
 2. **Think scene-first and ear-first (eradicate translationese).**

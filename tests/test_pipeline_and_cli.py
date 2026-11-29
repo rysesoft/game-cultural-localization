@@ -43,10 +43,11 @@ class WorkflowTemplateTests(unittest.TestCase):
         # the template runs on the Antigravity runtime, here a fake runtime records every prompt it sends
         import asyncio
         prompts: list = []
+        level = "main"
 
         async def agent(prompt, **kw):
             prompts.append((kw.get("role", ""), prompt))
-            return {"ok": True, "file": "x", "errors": []}
+            return {"ok": True, "file": "x", "errors": [], "context_level": level}
 
         async def parallel(items, fn):
             return [await fn(b) for b in items]
@@ -77,6 +78,16 @@ class WorkflowTemplateTests(unittest.TestCase):
         self.assertIn("player_action", critic)
         self.assertIn("CONTEXT_MAP.tr-TR.md", by_role["tr-TR Pass-2 Editor 01"])
         self.assertIn("--context-cols category,speaker,archetype", by_role["tr-TR blind-slice builder"])
+
+        level = "medium"
+        prompts.clear()
+        asyncio.run(eval(code, env))
+        by_role = dict(prompts)
+        for role in ("Pass-1 Culturalizer", "Pass-2 Editor", "Blind Critic"):
+            self.assertIn("CONTEXT_MAP.medium.md", by_role[f"tr-TR {role} 01"])
+        critic = by_role["tr-TR Blind Critic 01"]
+        self.assertNotIn("loc_work/context/CONTEXT_MAP.md", critic)
+        self.assertNotIn("loc_work/context/line_notes.json", critic)
 
 
 class OrchestratorTests(unittest.TestCase):

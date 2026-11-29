@@ -22,6 +22,7 @@ from l10n_common import (  # noqa: E402
 )
 from llm_tasks import BatchMemo, add_model_args, default_budget_path, make_router, pairwise_choices, score_entries  # noqa: E402
 from prompt_templates import render_contrastive, render_prompt  # noqa: E402
+from gcl.application.evaluation.calibration_protocol import PROTOCOL  # noqa: E402
 from warmup_loader import REGISTERS, load_warmup, render_warmup  # noqa: E402
 
 TOOL = "eval_critic"
@@ -40,6 +41,8 @@ def load_pairs(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         raise L10nError(f"{path}: every pair needs non-empty key, native and robot strings")
     if not pairs:
         raise L10nError(f"{path}: the contrastive set has no pairs")
+    if len({p["key"] for p in pairs}) != len(pairs):
+        raise L10nError(f"{path}: duplicate contrastive pair key")
     return data, sorted(pairs, key=lambda p: p["key"])
 
 
@@ -47,7 +50,7 @@ def evaluate(
     router: Any, locale: str, tiers: Sequence[str], pairs: Sequence[dict[str, Any]], shots_pairs: Sequence[dict[str, Any]],
     *, warmup: bool, pack_dir: Path | None, seed: int, warmup_count: int, pairwise_min: float,
     langpack_version: str | None, workers: int = 1, store: Path | None = None,
-    context: ContextPack | None = None, include_unknown: bool = False,
+    context: ContextPack | None = None, include_unknown: bool = False, position_sample: int = 0,
 ) -> dict[str, Any]:
     """Run critic calibration via gcl.application.evaluation keeping full compatibility."""
     regs = sorted({p.get("register") for p in pairs if p.get("register") in REGISTERS}) or list(REGISTERS)
@@ -57,43 +60,62 @@ def evaluate(
     system = render_prompt("critic", locale, warmup=warm_text, contrastive=render_contrastive(shots_pairs, count=len(shots_pairs), seed=seed))
     if context is not None and context.text:
         system = context.system(system)
-    memo = BatchMemo(Path(store).with_name(Path(store).stem + ".batches.json")) if store is not None else None
+    memo = None
+    if store is not None:
+        mode = "dry-run" if router.dry_run else "live"
+        memo = BatchMemo(Path(store).with_name(Path(store).stem + ".batches.json"), namespace=f"{PROTOCOL}/{mode}")
     opts = CriticEvalOptions(
         pairs=pairs, shots_pairs=shots_pairs, warmup=warmup, seed=seed, pairwise_min=pairwise_min,
         langpack_version=langpack_version, system_prompt=system,
         warmup_lines=sum(1 for l in warm_text.splitlines() if l.startswith("- ")),
         workers=workers, store=store, memo=memo, context=context, include_unknown=include_unknown,
-        pairwise_fn=pairwise_choices, score_fn=score_entries,
+        pairwise_fn=pairwise_choices, score_fn=score_entries, position_sample=position_sample,
     )
     return run_critic_evaluation(router, locale, tiers, opts)
 
 
 def _member_lines(rep: dict[str, Any]) -> list[str]:
-    out = []
+    gate = rep["gate"]
+    out = [f"  Jury mean {gate['pairwise_mean']:.2%} ({gate['correct']}/{gate['comparisons']}, {gate['models']} distinct models)"]
     for m in rep["members"]:
         mark = "ok " if m["pairwise_accuracy"] >= rep["gate"]["pairwise_min"] else "LOW"
         tail = (
             f"  short {m['pairwise_short']:.2f} long {m['pairwise_long']:.2f}"
             if m.get("pairwise_short") is not None and m.get("pairwise_long") is not None else ""
         )
-        out.append(f"  {mark} {m['tier']} {m['model']:<20} pairwise {m['pairwise_accuracy']:.2f}  native {m['native_mean']}  "
-                   f"robot {m['robot_mean']}  unknown {m['unknown_mean']}  n {m['n']}{tail}")
-    out.append(f"  kappa inter-family {rep['inter_family_kappa']}, intra-family {rep['intra_family_kappa']}")
+        scores = "" if rep["secondary"]["skipped"] else f"  native {m['native_mean']}  robot {m['robot_mean']}  unknown {m['unknown_mean']}"
+        out.append(f"  {mark} {m['tier']} {m['model']:<20} pairwise {m['pairwise_accuracy']:.2f}{scores}  n {m['n']}{tail}")
+    if rep["secondary"]["skipped"]:
+        out.append("  Absolute scoring and kappa skipped because the jury mean fell below the gate.")
+    else:
+        for group in ("inter_family", "intra_family"):
+            agreement = rep[group + "_agreement"]
+            if agreement["model_pairs"]:
+                kappa = rep[group + "_kappa"]
+                out.append(f"  {group} exact agreement {agreement['exact']:.2%}, kappa "
+                           f"{'undefined' if kappa is None else kappa} ({agreement['defined_kappas']}/{agreement['model_pairs']} defined)")
+    for model, result in rep["position_check"].items():
+        out.append(f"  {model} kept the same candidate after reversal on {result['consistent']}/{result['pairs']} pairs.")
+    out.append(f"  All models preferred the other line on {len(rep['unanimous_disagreements'])} pairs.")
     return out
 
 
 def _update_trust_card(pack_dir: Path, report: dict[str, Any], evald: Sequence[dict[str, Any]], dropped: Sequence[dict[str, Any]], version: str | None, input_name: str) -> None:
+    main_rep = report.get("with_warmup", report)
+    if main_rep.get("dry_run") is not False:
+        raise L10nError("a trust card update requires a live calibration report")
     card = pack_dir / "trust_card.json"
     if not card.is_file():
         raise L10nError(f"{card} not found; build the pack first")
     trust = load_json_data(card)
-    main_rep = report.get("with_warmup", report)
     trust["calibration"] = {
-        "gate": main_rep["gate"], "secondary": main_rep["secondary"], "pairs": len(evald),
+        "dry_run": False, "gate": main_rep["gate"], "secondary": main_rep["secondary"], "pairs": len(evald),
         "members": [{k: m.get(k) for k in ("tier", "model", "pairwise_accuracy", "pairwise_short", "pairwise_long", "native_mean", "robot_mean")}
                     for m in main_rep["members"]],
         "dropped_mixed_robots": len(dropped), "short_pairs": sum(1 for p in evald if is_short(p)),
         "inter_family_kappa": main_rep["inter_family_kappa"], "intra_family_kappa": main_rep["intra_family_kappa"],
+        "inter_family_agreement": main_rep["inter_family_agreement"], "intra_family_agreement": main_rep["intra_family_agreement"],
+        "protocol": main_rep["protocol"], "position_check": main_rep["position_check"],
         "langpack_version": version, "source": input_name,
         "context_map": main_rep.get("context_map"), "context_lines": main_rep.get("context_lines", 0),
     }
@@ -111,9 +133,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--warmup-count", type=int, default=40, help="Warm-up lines in the prompt (default 40)")
     ap.add_argument("--shots", type=int, default=DEFAULT_SHOTS, help=f"Contrastive few-shot pairs held out of the evaluation (default {DEFAULT_SHOTS})")
     ap.add_argument("--limit", type=int, default=0, help="Evaluate a seeded subset of N pairs (default: all)")
+    ap.add_argument("--position-sample", type=int, default=0, help="Repeat up to N pairs in reverse order as a separate diagnostic (default 0)")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED, help=f"Seed for side order, subsets and warm-up (default {DEFAULT_SEED})")
-    ap.add_argument("--pairwise-min", type=float, default=PAIRWISE_MIN, help=f"Pairwise accuracy gate (default {PAIRWISE_MIN})")
-    ap.add_argument("--update-trust-card", action="store_true", help="Store the result in langpack/<locale>/trust_card.json under 'calibration'")
+    ap.add_argument("--pairwise-min", type=float, default=PAIRWISE_MIN, help=f"Minimum mean accuracy across distinct jury models (default {PAIRWISE_MIN})")
+    ap.add_argument("--update-trust-card", action="store_true", help="Store live calibration in langpack/<locale>/trust_card.json (incompatible with --dry-run)")
     ap.add_argument("--workers", type=int, default=4, help="Batches in flight per model, models run in parallel when above 1 (default 4, 1 = one call at a time)")
     ap.add_argument("--cache", default=None, help="JSON file that keeps every finished model; a rerun with the same pairs, seed and prompt only calls the missing models")
     ap.add_argument("--keep-mixed-robots", action="store_true", help="Keep pairs whose literal line left English words untranslated (dropped by default, any reader spots them)")
@@ -126,12 +149,24 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = (ap := build_parser()).parse_args()
+    if args.dry_run and args.update_trust_card:
+        ap.error("--dry-run cannot be combined with --update-trust-card. Remove --update-trust-card to test offline.")
     resolve_input(ap, args)
     apply_config(args, {"context_map": None})
     locale, _v = normalize_locale(args.locale)
     tiers = [t.strip() for t in args.tiers.split(",") if t.strip()]
+    if not tiers:
+        ap.error("--tiers must include at least one jury tier")
     if any(t not in ("J1", "J2", "J3") for t in tiers):
         raise L10nError(f"unknown tier in '{args.tiers}'; known: J1, J2, J3")
+    if args.update_trust_card and set(tiers) != {"J1", "J2", "J3"}:
+        ap.error("--update-trust-card requires the full jury (J1,J2,J3). Omit this flag for a partial report.")
+    if not 0 <= args.pairwise_min <= 1:
+        ap.error("--pairwise-min must be between 0 and 1")
+    if args.update_trust_card and args.pairwise_min != PAIRWISE_MIN:
+        ap.error(f"--update-trust-card requires the fixed --pairwise-min {PAIRWISE_MIN}")
+    if args.position_sample < 0:
+        ap.error("--position-sample must be nonnegative")
     if args.workers < 1:
         raise L10nError("--workers must be 1 or more")
     _data, pairs = load_pairs(Path(args.input))
@@ -145,14 +180,14 @@ def main() -> int:
     router = make_router(args, tiers, default_budget_path(Path(args.input)))
     kw = {
         "pack_dir": pack_dir, "seed": args.seed, "warmup_count": args.warmup_count, "pairwise_min": args.pairwise_min,
-        "langpack_version": version, "workers": args.workers, "store": Path(args.cache) if args.cache else None,
-        "context": load_context(Path(args.context_map), locale) if args.context_map else None, "include_unknown": args.include_unknown,
+        "langpack_version": version, "workers": args.workers, "store": Path(args.cache) if args.cache else None, "position_sample": args.position_sample,
+        "context": load_context(Path(args.context_map), locale, [p["key"] for p in evald]) if args.context_map else None, "include_unknown": args.include_unknown,
     }
     if args.compare_warmup:
         with_w = evaluate(router, locale, tiers, evald, shots, warmup=True, **kw)
         without_w = evaluate(router, locale, tiers, evald, shots, warmup=False, **kw)
         delta = {f"{m['tier']}:{m['model']}": round(m["pairwise_accuracy"] - n["pairwise_accuracy"], 4) for m, n in zip(with_w["members"], without_w["members"])}
-        report = {"locale": locale, "langpack_version": version, "with_warmup": with_w, "without_warmup": without_w, "delta_pairwise": delta, "gate": with_w["gate"]}
+        report = {"locale": locale, "dry_run": router.dry_run, "langpack_version": version, "with_warmup": with_w, "without_warmup": without_w, "delta_pairwise": delta, "gate": with_w["gate"]}
         lines = [f"Critic calibration {locale}: {len(evald)} pairs, {len(shots)} held out as few-shots, warm-up compared",
                  "  with warm-up" if with_w["warmup"] else "  with warm-up (pack has no warm-up file, same as without)"] + _member_lines(with_w) + ["  without warm-up"] + _member_lines(without_w)
         lines.append("  pairwise delta (with - without) " + ", ".join(f"{k} {v:+.2f}" for k, v in delta.items()))
@@ -161,13 +196,15 @@ def main() -> int:
         report = evaluate(router, locale, tiers, evald, shots, warmup=not args.no_warmup, **kw)
         lines = [f"Critic calibration {locale}: {len(evald)} pairs, {len(shots)} held out as few-shots, warm-up {'on' if report['warmup'] else 'off'}" + (f", {len(dropped)} pairs with an untranslated literal line left out" if dropped else "")] + _member_lines(report)
         gate = report["gate"]
+    if router.dry_run:
+        lines.insert(0, "Dry run with simulated jury responses.")
     if args.update_trust_card:
         _update_trust_card(pack_dir, report, evald, dropped, version, Path(args.input).name)
     exit_code = EXIT_OK if gate["passed"] else EXIT_FINDINGS
     main_rep = report.get("with_warmup", report)
     if main_rep.get("context_map"):
         lines.append(f"  context map {main_rep['context_map']}, {main_rep['context_lines']} of {len(evald)} pairs with line context")
-    lines += [f"  Gate pairwise >= {gate['pairwise_min']} {'PASSED' if gate['passed'] else 'FAILED'}"] + [f"  NOTE: {n}" for n in router.notes] + [f"  Exit code: {exit_code}"]
+    lines += [f"  Jury mean gate >= {gate['pairwise_min']} {'PASSED' if gate['passed'] else 'FAILED'}"] + [f"  NOTE: {n}" for n in router.notes] + [f"  Exit code: {exit_code}"]
     emit_report("\n".join(lines), {"tool": TOOL, "version": __version__, **report, "dropped_mixed_robots": [p["key"] for p in dropped], "notes": router.notes, "exit_code": exit_code}, args.json, args.output)
     return exit_code
 

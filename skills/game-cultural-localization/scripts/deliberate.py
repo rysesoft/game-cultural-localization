@@ -89,7 +89,7 @@ def main() -> int:
     pack_dir = (Path(args.langpack_dir) if args.langpack_dir else LANGPACK_DIR) / locale
     system, _info = build_system_prompt(locale, entries, pack_dir, warmup=not args.no_warmup, warmup_count=40, shots=6, seed=args.seed)
     if args.context_map:
-        ctx = BlindContextAdapter(load_context(Path(args.context_map), locale))
+        ctx = BlindContextAdapter(load_context(Path(args.context_map), locale, [e["key"] for e in entries]))
         ctx.enrich_entries(entries)
         system = ctx.build_system(system)
     counts = deliberate_verdicts(doc, entries, router, locale, system)

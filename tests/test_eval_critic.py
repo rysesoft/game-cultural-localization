@@ -1,6 +1,7 @@
 """P7: eval_critic.py (pairwise gate, absolute means, kappa, warm-up comparison, B3.6 report)."""
 
 import json
+import io
 import re
 import unittest
 from pathlib import Path
@@ -43,7 +44,54 @@ class UnitTests(unittest.TestCase):
         k = ec.weighted_kappa([5, 4, 2, 2], [5, 5, 2, 3])
         self.assertTrue(0 < k < 1)
         self.assertIsNone(ec.weighted_kappa([], []))
-        self.assertEqual(ec.weighted_kappa([3, 3], [3, 3]), 1.0)
+        self.assertIsNone(ec.weighted_kappa([3, 3], [3, 3]))
+        self.assertEqual(ec.weighted_kappa([2, 2], [3, 3]), 0.0)
+        from gcl.application.evaluation.calibration_protocol import agreement_summary
+        members = [{"model": m, "family": m, "tier": "J1"} for m in ("x", "y")]
+        report = agreement_summary(members, {m: {"scores": {"a": 5, "b": 5}} for m in ("x", "y")}, ["a", "b"])
+        self.assertIsNone(report["inter_family_kappa"])
+        self.assertEqual(report["inter_family_agreement"], {"exact": 1.0, "model_pairs": 1, "defined_kappas": 0})
+
+    def test_position_check_is_paired_optional_and_resumable(self):
+        from unittest import mock
+        pairs = cset()["pairs"]
+        def pick_a(provider, items, locale, **kwargs):
+            return {item["id"]: "a" for item in items}
+        with TempDir() as td, mock.patch.object(ec, "pairwise_choices", side_effect=pick_a) as calls:
+            kw = dict(warmup=False, pack_dir=None, seed=4, warmup_count=0, pairwise_min=1,
+                      langpack_version=None, store=td / "cache.json")
+            router = Router(load_providers_config(), dry_run=True)
+            baseline = ec.evaluate(router, "tr-TR", ["J1"], pairs, [], **kw)
+            self.assertEqual(baseline["position_check"], {})
+            checked = ec.evaluate(router, "tr-TR", ["J1"], pairs, [], position_sample=7, **kw)
+            self.assertEqual(baseline["gate"], checked["gate"])
+            for result in checked["position_check"].values():
+                self.assertEqual((result["consistent"], result["always_a"], result["pairs"]), (0, 7, 7))
+                self.assertEqual(result["primary_correct"] + result["reversed_correct"], 7)
+            self.assertEqual(calls.call_count, 6)
+            self.assertEqual(ec.evaluate(router, "tr-TR", ["J1"], pairs, [], position_sample=7, **kw), checked)
+            self.assertEqual(calls.call_count, 6)
+            primary_items = calls.call_args_list[0].args[1]
+            reversed_items = calls.call_args_list[-1].args[1]
+            primary_sides = {(p["a"], p["b"]) for p in primary_items}
+            self.assertTrue(all((p["b"], p["a"]) in primary_sides for p in reversed_items))
+
+    def test_blinding_protocol_invalidates_old_seats_and_batches(self):
+        from unittest import mock
+        from gcl.application.evaluation import calibration
+        pairs = cset()["pairs"]
+        with TempDir() as td:
+            args = dict(warmup=False, pack_dir=None, seed=4, warmup_count=0,
+                        pairwise_min=.85, langpack_version=None, store=td / "seats.json")
+            router = Router(load_providers_config(), dry_run=True)
+            with mock.patch.object(calibration, "PROTOCOL", "previous"), mock.patch.object(ec, "PROTOCOL", "previous"):
+                ec.evaluate(router, "tr-TR", ["J1"], pairs, [], **args)
+            first_calls = len(router.budget.records)
+            self.assertGreater(first_calls, 0)
+            ec.evaluate(router, "tr-TR", ["J1"], pairs, [], **args)
+            self.assertEqual(len(router.budget.records), 2 * first_calls)
+            ec.evaluate(router, "tr-TR", ["J1"], pairs, [], **args)
+            self.assertEqual(len(router.budget.records), 2 * first_calls)
 
     def test_side_order_is_seeded_and_mixed(self):
         pairs = cset(30)["pairs"]
@@ -82,7 +130,8 @@ class EvaluateTests(unittest.TestCase):
         for k in ("tier", "family", "model", "pairwise_accuracy", "native_mean", "robot_mean", "unknown_mean", "n"):
             self.assertIn(k, m)
         self.assertEqual((m["pairwise_accuracy"], m["native_mean"], m["robot_mean"], m["n"]), (1.0, 5.0, 2.0, 16))
-        self.assertEqual(rep["gate"], {"pairwise_min": 0.85, "passed": True})
+        self.assertEqual(rep["gate"], {"pairwise_min": 0.85, "pairwise_mean": 1.0, "correct": 96,
+                                       "comparisons": 96, "models": 6, "passed": True})
         self.assertTrue(rep["secondary"]["passed"])
         self.assertEqual(rep["inter_family_kappa"], 1.0)
         self.assertEqual(rep["intra_family_kappa"], 1.0)
@@ -97,7 +146,12 @@ class EvaluateTests(unittest.TestCase):
         google = [m for m in rep["members"] if m["family"] == "google"]
         self.assertTrue(all(m["pairwise_accuracy"] == 0.0 for m in google))
         self.assertFalse(rep["gate"]["passed"])
-        self.assertLess(rep["inter_family_kappa"], 1.0)
+        self.assertEqual(rep["gate"]["pairwise_mean"], 3 / 5)  # v4pro in two tiers gets one vote
+        self.assertEqual(len(router.budget.records), 5)
+        self.assertTrue(rep["secondary"]["skipped"])
+        self.assertIsNone(rep["secondary"]["passed"])
+        self.assertIsNone(rep["inter_family_kappa"])
+        self.assertTrue(all(m["native_mean"] is None for m in rep["members"]))
         v4pro_calls = [r for r in router.budget.records if r["model"] == "deepseek-v4-pro"]
         sonnet_calls = [r for r in router.budget.records if r["model"] == "claude-sonnet-5-5"]
         self.assertEqual(len(v4pro_calls), len(sonnet_calls))  # v4pro sits in J2 and J3 but is evaluated once
@@ -115,6 +169,36 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(reps[0], reps[1])
         self.assertEqual(calls[0], calls[1])                 # same calls, only their timing differs
         self.assertEqual(len(reps[0]["members"]), 9)
+
+    def test_gate_uses_exact_mean_and_resumes_comparisons_when_threshold_changes(self):
+        from unittest import mock
+        pairs = cset(20)["pairs"]
+        opts = dict(warmup=False, pack_dir=None, seed=1, warmup_count=5, langpack_version=None, workers=4)
+        def compare(provider, items, locale, **kw):
+            choices = {}
+            for item in items:
+                native = "b" if "literal]" in item["a"] else "a"
+                # All three miss the first two. Haiku misses three more, giving 51/60.
+                miss = int(item["id"][1:]) < (5 if provider.model.startswith("claude") else 2)
+                choices[item["id"]] = ("b" if native == "a" else "a") if miss else native
+            return choices
+        with TempDir() as td:
+            cache = td / "seats.json"
+            router = Router(load_providers_config(), dry_run=True)
+            with mock.patch.object(ec, "pairwise_choices", side_effect=compare) as comparisons, mock.patch.object(ec, "score_entries") as scores:
+                failed = ec.evaluate(router, "tr-TR", ["J1"], pairs, [], store=cache, pairwise_min=.850001, **opts)
+                scores.assert_not_called()
+                self.assertEqual(comparisons.call_count, 3)
+                self.assertEqual(failed["unanimous_disagreements"],
+                                 [{**{k: p[k] for k in ("key", "native", "robot")}, "context": {}} for p in pairs[:2]])
+                self.assertFalse(failed["gate"]["passed"])
+            with mock.patch.object(ec, "pairwise_choices", side_effect=AssertionError("repeated comparisons")):
+                result = ec.evaluate(router, "tr-TR", ["J1"], pairs, [], store=cache, pairwise_min=.85, **opts)
+                self.assertTrue(result["gate"]["passed"])
+                self.assertEqual(result["gate"]["pairwise_mean"], .85)
+                self.assertEqual(result["members"][0]["pairwise_accuracy"], .75)
+                self.assertFalse(result["secondary"]["skipped"])
+                self.assertEqual(len(router.budget.records), 3)
 
     def test_keyed_call_survives_a_provider_error(self):
         from llm_tasks import KEYED_ATTEMPTS, pairwise_choices
@@ -199,7 +283,7 @@ class EvaluateTests(unittest.TestCase):
             self.assertEqual(len(json.loads(store.read_text(encoding="utf-8"))), 5)   # the five non-Gemini models are kept
             router2 = Router(load_providers_config(), dry_run=True)
             rep = ec.evaluate(router2, "tr-TR", ["J1", "J2", "J3"], pairs, shots, store=store, **kw)
-            self.assertEqual({r["model"] for r in router2.budget.records}, {"gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"})
+            self.assertEqual(len(router2.budget.records), 3 + 8)  # missing comparisons, then all scores
             self.assertEqual(len(rep["members"]), 9)
             full = ec.evaluate(Router(load_providers_config(), dry_run=True), "tr-TR", ["J1", "J2", "J3"], pairs, shots, **kw)
             self.assertEqual(rep, full)   # resumed and uninterrupted runs give the same report
@@ -247,23 +331,63 @@ class EvaluateTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
-    def test_compare_warmup_and_trust_card(self):
+    def test_dry_run_rejects_trust_card_update_before_calibration(self):
         with TempDir() as td:
-            make_pack(td / "packs")
+            pack = make_pack(td / "packs")
+            card = write_json(pack / "trust_card.json", {"locale": "tr-TR", "calibration": {"source": "previous"}})
+            original = card.read_bytes()
+            c = write_json(td / "c.json", cset())
+            for flags in ([], ["--compare-warmup"]):
+                code, _, err = run_cli("eval_critic.py", str(c), "--locale", "tr-TR", "--dry-run", "--update-trust-card",
+                                       "--langpack-dir", str(pack.parent), *flags, env_extra=NO_KEYS)
+                self.assertEqual(code, 2)
+                self.assertIn("--update-trust-card", err)
+                self.assertEqual(card.read_bytes(), original)
+                self.assertFalse((td / "budget.jsonl").exists())
+
+    def test_compare_warmup_report(self):
+        with TempDir() as td:
+            pack = make_pack(td / "packs")
             c = write_json(td / "c.json", cset())
             code, out, err = run_cli("eval_critic.py", str(c), "--locale", "tr-TR", "--tiers", "J1", "--dry-run", "--langpack-dir", str(td / "packs"),
-                                     "--compare-warmup", "--update-trust-card", "--json", "--keep-mixed-robots", env_extra=NO_KEYS)
+                                     "--compare-warmup", "--json", "--keep-mixed-robots", env_extra=NO_KEYS)
             self.assertEqual(code, 0, err)
             data = json.loads(out)
             self.assertTrue(data["with_warmup"]["warmup"])
             self.assertFalse(data["without_warmup"]["warmup"])
             self.assertEqual(set(data["delta_pairwise"]), {"J1:claude-haiku-5-5", "J1:deepseek-flash", "J1:gemini-4-hydrogen"})
             self.assertEqual(data["langpack_version"], "tr-TR-abc")
-            trust = json.loads((td / "packs" / "tr-TR" / "trust_card.json").read_text(encoding="utf-8"))
-            self.assertTrue(trust["calibration"]["gate"]["passed"])
-            self.assertEqual(trust["calibration"]["source"], "c.json")   # file name only, never a local path
+            self.assertTrue(data["dry_run"])
+            self.assertIsNone(json.loads((pack / "trust_card.json").read_text(encoding="utf-8"))["calibration"])
             budget = (td / "budget.jsonl").read_text(encoding="utf-8").splitlines()
             self.assertTrue(budget)
+
+    def test_live_mode_ignores_simulated_seats_and_batches_before_updating_card(self):
+        from unittest import mock
+        with TempDir() as td:
+            pack = make_pack(td / "packs")
+            c = write_json(td / "c.json", cset())
+            args = [str(c), "--locale", "tr-TR", "--keep-mixed-robots", "--langpack-dir",
+                    str(pack.parent), "--json", "--cache", str(td / "cache.json")]
+            code, out, err = run_cli("eval_critic.py", *args, "--dry-run", env_extra=NO_KEYS)
+            self.assertEqual(code, 0, err)
+            self.assertTrue(json.loads(out)["dry_run"])
+            config = load_providers_config()
+            live = Router(config, dry_run=False)
+            offline = Router(config, dry_run=True)
+            with mock.patch.object(live, "_instantiate", side_effect=offline._instantiate), \
+                    mock.patch.object(ec, "make_router", return_value=live), \
+                    mock.patch.object(_sys, "argv", ["eval_critic.py", *args, "--update-trust-card"]), \
+                    mock.patch.object(_sys, "stdout", new_callable=io.StringIO):
+                self.assertEqual(ec.main(), 0)
+                calls = len(live.budget.records)
+                self.assertEqual(calls, 16)  # one comparison and one scoring call for each distinct model
+                self.assertEqual(ec.main(), 0)
+                self.assertEqual(len(live.budget.records), calls)
+            calibration = json.loads((pack / "trust_card.json").read_text(encoding="utf-8"))["calibration"]
+            self.assertIs(calibration["dry_run"], False)
+            self.assertTrue(calibration["gate"]["passed"])
+            self.assertEqual(calibration["source"], c.name)
 
     def test_deterministic_and_exit_1(self):
         with TempDir() as td:
@@ -286,6 +410,14 @@ class CliTests(unittest.TestCase):
         with TempDir() as td:
             c = write_json(td / "c.json", cset())
             self.assertEqual(run_cli("eval_critic.py", str(c), "--locale", "tr-TR", "--tiers", "J9", "--dry-run", env_extra=NO_KEYS)[0], 2)
+            self.assertEqual(run_cli("eval_critic.py", str(c), "--locale", "tr-TR", "--tiers", "", "--update-trust-card", env_extra=NO_KEYS)[0], 2)
+            code, _, err = run_cli("eval_critic.py", str(c), "--locale", "tr-TR", "--tiers", "J1", "--update-trust-card", env_extra=NO_KEYS)
+            self.assertEqual(code, 2)
+            self.assertIn("requires the full jury", err)
+            code, _, err = run_cli("eval_critic.py", str(c), "--locale", "tr-TR", "--update-trust-card",
+                                   "--pairwise-min", "0.8", env_extra=NO_KEYS)
+            self.assertEqual(code, 2)
+            self.assertIn("fixed --pairwise-min", err)
             code, _, err = run_cli("eval_critic.py", str(c), "--locale", "tr-TR", "--keep-mixed-robots", env_extra=NO_KEYS)
             self.assertEqual(code, 2)
             self.assertIn("API_KEY", err)

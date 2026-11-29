@@ -49,6 +49,12 @@ class DistributionTests(unittest.TestCase):
             job.mkdir()
             runner = [sys.executable, "-B", str(plugin / "gcl.py")]
             env = {**os.environ, "GCL_OFFLINE": "1", "PYTHONUTF8": "1"}
+            scripts = plugin / package_plugin.SKILL / "scripts"
+            for tool in ("eval_critic.py", "review_decisions.py"):
+                version = subprocess.run([sys.executable, "-E", "-B", str(scripts / tool), "--version"],
+                                         cwd=job, env=env, capture_output=True, text=True)
+                self.assertEqual(version.returncode, 0, version.stderr)
+                self.assertIn(meta["version"], version.stdout)
             for args in (
                 ["check", str(table), "--locale", "tr-TR", "--src-field", "en", "--dst-field", "tr-TR", "--fail-on-error"],
                 ["run", str(table), "--locale", "tr-TR", "--draft-field", "tr-TR", "--context-map", str(job / "CONTEXT_MAP.md"),

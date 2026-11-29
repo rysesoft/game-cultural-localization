@@ -44,6 +44,7 @@ APPENDIX = f"{CONTEXT_DIR}/CONTEXT_MAP.{LOCALE}.md"            # choices of an e
 # scouts who saw an existing translation, and then carry its names (the first tr-TR calibration matched on them).
 JURY_MAP = f"{CONTEXT_DIR}/CONTEXT_MAP.jury.md"
 JURY_NOTES = f"{CONTEXT_DIR}/line_notes.jury.json"
+SUMMARY_PATHS = {level: f"{CONTEXT_DIR}/CONTEXT_MAP.{level}.md" for level in ("narrow", "medium", "broad")}
 NEUTRAL_FIELDS = "screen, element, player_action, inserted, limit, speaker, listener and register_hint"
 FONTS = list(args.get("fonts") or [])          # optional: .ttf/.otf/.ttc or TMP .asset paths
 PH_STYLE = args.get("placeholder_style") or "auto"   # unity | unreal | godot | icu | printf | python | auto
@@ -81,11 +82,14 @@ def batch_prompt(step, b):
             f"the output file path, or ok=false and the list of errors."
         )
     if step == "critique":
+        missing_view = ("If the summary or its neutral notes are missing, report an error. "
+                        if JURY_MAP == CONTEXT_MAP else
+                        f"Only when {JURY_MAP} does not exist read {CONTEXT_MAP} and {LINE_NOTES} instead. ")
         return (
             f"You are the blind native-ear critic for {LOCALE}. Read ONLY {SCRATCH}/blind_{LOCALE}_{b}.json "
             f"(a target-only slice with key, category, speaker, archetype and target), the jurors' English view of the "
             f"context map {JURY_MAP}, the fields {NEUTRAL_FIELDS} of these keys in {JURY_NOTES} and {REFS}/{LOCALE}.md. "
-            f"Only when {JURY_MAP} does not exist read {CONTEXT_MAP} and {LINE_NOTES} instead. Do NOT open any other "
+            f"{missing_view}Do NOT open any other "
             f"file, never {APPENDIX}, never a pass1 or final batch and never a source table. The map never quotes source "
             f"lines, so you stay blind to the source wording. Judge every line for the place where the game shows it, and check that it still reads "
             f"right with what the code inserts next to it. First ask of every word whether it belongs to everyday use of {LOCALE}, a rare, "
@@ -145,7 +149,12 @@ preflight = await agent(
         f"Activate the game-cultural-localization skill. First check that the context map {CONTEXT_MAP} exists. If it "
         f"does not, stop at once with ok=false and the error 'context map missing, run context-cartographer (Phase 0 "
         f"step 0) before any translation', nothing is translated or judged before the map exists. "
-        f"Validate that '{LOCALE}' is one of the 15 supported locales "
+        f"If the map is a named summary, verify its master CONTEXT_MAP.md and neutral notes, and return that level. "
+        f"If the map is CONTEXT_MAP.md and has any sibling summaries {list(SUMMARY_PATHS.values())}, "
+        f"read the keys in the input batches {BATCHES} at {SCRATCH}/in_batch_<batch>.json. Choose the widest "
+        f"context_level these keys require in {LINE_NOTES}, in order narrow, medium, broad. Use broad for an "
+        f"unclassified key. Verify the selected summary and {JURY_NOTES} exist. Return the level in context_level. "
+        f"For a legacy map without summaries return main. Validate that '{LOCALE}' is one of the 15 supported locales "
         f"(run: python {SCRIPTS}/lqa_linter.py --version and python {SCRIPTS}/lqa_linter.py --help). "
         f"If {BIBLE} does not exist, create it from {CONTEXT_MAP}, {APPENDIX} if it exists, {REFS}/{LOCALE}.md and "
         f"{REFS}/transcreation_ledger_guide.md: terminology decisions taken from the context map, each tied to the place "
@@ -155,13 +164,21 @@ preflight = await agent(
            + " ".join(f"--font \"{f}\"" for f in FONTS) + " and record the result. " if FONTS else "")
         + "Finish with ok=true, file=the bible path, errors=[]."
     ),
-    schema=RESULT_SCHEMA,
+    schema={**RESULT_SCHEMA, "properties": {**RESULT_SCHEMA["properties"],
+            "context_level": {"type": "string", "enum": ["main", *SUMMARY_PATHS]}},
+            "required": [*RESULT_SCHEMA["required"], "context_level"]},
     role=f"{LOCALE} pre-flight",
     type_name="game-culturalizer",
 )
 log(f"pre-flight: {preflight}")
 if not preflight.get("ok"):
     raise RuntimeError("Phase 0 failed: " + "; ".join(preflight.get("errors", [])))
+if os.path.basename(CONTEXT_MAP) == "CONTEXT_MAP.md":
+    level = preflight.get("context_level", "main")
+    if level != "main":
+        CONTEXT_MAP = SUMMARY_PATHS[level]
+if os.path.basename(CONTEXT_MAP) in {os.path.basename(path) for path in SUMMARY_PATHS.values()}:
+    JURY_MAP = CONTEXT_MAP
 
 # --------------------------------------------------------------------------- #
 phase(f"Phase 1: {LOCALE} clean-room culturalization (Pass 1)")

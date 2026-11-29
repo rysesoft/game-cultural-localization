@@ -18,6 +18,8 @@ __owns__ = "ContextPack prompt enrichment, jury leak checking and scan summary f
 JUROR_FIELDS = ("screen", "element", "player_action", "inserted", "limit", "speaker", "listener", "register_hint")
 JURY_MAP = "CONTEXT_MAP.jury.md"
 JURY_NOTES = "line_notes.jury.json"
+CONTEXT_LEVELS = ("narrow", "medium", "broad")
+SUMMARY_FILES = tuple(f"CONTEXT_MAP.{level}.md" for level in CONTEXT_LEVELS)
 WRITER_FIELDS = JUROR_FIELDS + ("notes",)
 MAP_HEADER = (
     "# Context map of this game\n\n"
@@ -116,22 +118,64 @@ class ContextPack:
         return n
 
 
-def load_context(map_path: Path | None, locale: str = "") -> ContextPack:
+def _job_map(master: Path, keys: Sequence[str], notes: dict[str, dict[str, Any]]) -> Path:
+    if master.name != "CONTEXT_MAP.md":
+        return master
+    available = {name for name in SUMMARY_FILES if master.with_name(name).is_file()}
+    if not available:
+        return master
+    aliases = _plain_labels(notes)
+    levels = []
+    for key in keys:
+        note = notes.get(key) or notes.get(aliases.get(key, ""), {})
+        level = note.get("context_level")
+        levels.append(CONTEXT_LEVELS.index(level if level in CONTEXT_LEVELS else "broad"))
+    required = max(levels, default=CONTEXT_LEVELS.index("broad"))
+    for name in SUMMARY_FILES[required:]:
+        if name in available:
+            return master.with_name(name)
+    raise L10nError(f"missing {SUMMARY_FILES[required]} or a wider context summary")
+
+
+def _map_text(path: Path) -> str:
+    if not path.is_file():
+        raise L10nError(f"--context-map file not found: {path}")
+    text = _read_utf8(path).lstrip("\ufeff")
+    if not text.strip():
+        raise L10nError(f"{path}: the context map is empty")
+    return text
+
+
+def load_context(map_path: Path | None, locale: str = "", keys: Sequence[str] | None = None) -> ContextPack:
     """Build ContextPack from CONTEXT_MAP.md and adjacent jury/line-note files."""
     if map_path is None:
         return ContextPack()
     map_path = Path(map_path)
-    if not map_path.is_file():
-        raise L10nError(f"--context-map file not found: {map_path}")
-    text = _read_utf8(map_path).lstrip("\ufeff")
-    if not text.strip():
-        raise L10nError(f"{map_path}: the context map is empty")
+    text = _map_text(map_path)
     notes = _load_notes(map_path.with_name("line_notes.json"))
-    appendix_path = map_path.with_name(f"{map_path.stem}.{locale}.md") if locale else None
+    selected = _job_map(map_path, keys, notes) if keys is not None else map_path
+    profiled = selected.name in SUMMARY_FILES
+    if selected != map_path:
+        text = _map_text(selected)
+    elif profiled:
+        _map_text(map_path.with_name("CONTEXT_MAP.md"))
+    stem = "CONTEXT_MAP" if profiled else map_path.stem
+    appendix_path = map_path.with_name(f"{stem}.{locale}.md") if locale else None
     appendix = _read_utf8(appendix_path).lstrip("\ufeff") if appendix_path is not None and appendix_path.is_file() else ""
+    jury_notes = _load_notes(map_path.with_name(JURY_NOTES))
+    if profiled:
+        if notes and not jury_notes:
+            raise L10nError(f"{selected.name} requires neutral line notes in {JURY_NOTES}")
+        pack = ContextPack(text, notes, appendix, locale, selected.name, text, jury_notes)
+        for key in keys if keys is not None else notes:
+            required = set(pack.line(key, writer=True)).intersection(JUROR_FIELDS)
+            missing = required.difference(pack.line(key))
+            if missing:
+                raise L10nError(f"{JURY_NOTES}: missing neutral fields for {key}: {', '.join(sorted(missing))}")
+        return pack
     jury_path = map_path.with_name(JURY_MAP)
     jury_text = _read_utf8(jury_path).lstrip("\ufeff") if jury_path.is_file() else ""
-    return ContextPack(text, notes, appendix, locale, map_path.name, jury_text, _load_notes(map_path.with_name(JURY_NOTES)))
+    return ContextPack(text, notes, appendix, locale, map_path.name, jury_text, jury_notes)
 
 
 def _words(text: str) -> set[str]:

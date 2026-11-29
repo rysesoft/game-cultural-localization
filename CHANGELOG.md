@@ -4,7 +4,18 @@ All notable changes to this plugin are documented here. The version number lives
 
 ## [Unreleased]
 
-- Updated the English and Turkish project pages to reflect the 390 tests verified for 3.4.2.
+## [3.5.0] 2026-11-29
+
+- Blinded calibration comparison and score identifiers, versioned their caches and added an optional paired order check. Reports give exact agreement and leave kappa undefined when expected disagreement is zero. Trust card updates use the fixed 0.85 threshold.
+- Added offline production decision validation with two independent reviewer packets, separate meaning and naturalness ratings, screen holdouts and error denominators.
+- Changed critic calibration to gate on mean accuracy across distinct jury models. Failed comparisons skip absolute scoring. Reports identify pairs for human review and trust card updates require all three tiers.
+- Clarified how the context cartographer groups keys that share the same verified UI use.
+
+- Restricted jury trust card updates to live calibration and separated simulated results from live model and batch caches.
+
+- Added narrow, medium and broad context summaries selected from the difficulty of a job's keys. Each level preserves role-specific line notes and writer-only locale decisions.
+
+- Added the calibration and reviewer commands to the installable ZIP and verified them from an extracted package.
 
 ## [3.4.2] 2026-11-28
 

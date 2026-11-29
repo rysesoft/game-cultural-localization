@@ -8,10 +8,12 @@ import threading
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from itertools import combinations
 from pathlib import Path
 from typing import Any
 
+from gcl.application.evaluation.calibration_protocol import (
+    PROTOCOL, agreement_summary, opaque_items, order_diagnostic, reverse_sample, weighted_kappa,
+)
 from gcl.application.tasks.concrete_tasks import pairwise_choices, score_entries
 from gcl.application.tasks.prompts import INSTRUCTIONS
 from gcl.domain.errors import L10nError
@@ -49,25 +51,7 @@ class CriticEvalOptions:
     include_unknown: bool = False
     pairwise_fn: Callable[..., Any] | None = None
     score_fn: Callable[..., Any] | None = None
-
-
-def weighted_kappa(a: Sequence[int], b: Sequence[int], k: int = 5) -> float | None:
-    """Quadratic weighted Cohen's kappa for two raters on a 1..k scale (None without items)."""
-    n = len(a)
-    if n == 0 or n != len(b):
-        return None
-    obs = [[0.0] * k for _ in range(k)]
-    for x, y in zip(a, b):
-        obs[x - 1][y - 1] += 1
-    ha = [sum(obs[i][j] for j in range(k)) for i in range(k)]
-    hb = [sum(obs[i][j] for i in range(k)) for j in range(k)]
-    num = den = 0.0
-    for i in range(k):
-        for j in range(k):
-            w = (i - j) ** 2 / float((k - 1) ** 2)
-            num += w * obs[i][j]
-            den += w * ha[i] * hb[j] / n
-    return (1.0 if num == 0 else 0.0) if den == 0 else round(1.0 - num / den, 4)
+    position_sample: int = 0
 
 
 def mixed_robot(pair: dict[str, Any]) -> bool:
@@ -129,10 +113,10 @@ def _mean(xs: Sequence[float]) -> float | None:
     return round(sum(xs) / len(xs), 4) if xs else None
 
 
-def _seat_signature(model: str, tier: str, system: str, pw: Sequence[dict[str, Any]], entries: Sequence[dict[str, Any]]) -> str:
+def _seat_signature(model: str, tier: str, system: str, pw: Sequence[dict[str, Any]], entries: Sequence[dict[str, Any]], dry_run: bool) -> str:
     blob = json.dumps(
-        {"model": model, "tier": tier, "system": system, "pairs": list(pw), "entries": list(entries),
-         "instructions": [INSTRUCTIONS["pairwise"], INSTRUCTIONS["jury"]]},
+        {"protocol": PROTOCOL, "model": model, "tier": tier, "system": system, "pairs": list(pw), "entries": list(entries),
+         "instructions": [INSTRUCTIONS["pairwise"], INSTRUCTIONS["jury"]], "dry_run": dry_run},
         ensure_ascii=False, sort_keys=True,
     )
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
@@ -145,49 +129,93 @@ def _load_stored_map(store: Path | None) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _calibrate_models(
-    router: Any, locale: str, todo: Sequence[tuple[str, tuple[str, Any]]],
-    pw: Sequence[dict[str, Any]], entries: Sequence[dict[str, Any]], opts: CriticEvalOptions,
-) -> dict[str, dict[str, Any]]:
-    stored = _load_stored_map(opts.store)
-    lock = threading.Lock()
-    memo = opts.memo
-
-    def one(item: tuple[str, tuple[str, Any]]) -> tuple[str, dict[str, Any] | None, str | None]:
-        model, (tier, m) = item
-        sig = _seat_signature(model, tier, opts.system_prompt, pw, entries)
-        if sig in stored:
-            return model, stored[sig], None
+def _run_stage(models: Sequence[str], run: Callable[[str], None], opts: CriticEvalOptions) -> None:
+    """Finish independent models and report any provider failures after all checkpoints are saved."""
+    def one(model: str) -> str | None:
         try:
-            pw_provider = router.for_model(m.alias, tier, task_role="pairwise") if hasattr(router, "for_model") else m.provider
-        except TypeError:
-            pw_provider = m.provider
-        try:
-            choices = (opts.pairwise_fn or pairwise_choices)(pw_provider, pw, locale, system=opts.system_prompt, workers=opts.workers, memo=memo)
-            votes = (opts.score_fn or score_entries)(m.provider, entries, locale, tier=tier, system=opts.system_prompt, workers=opts.workers, memo=memo)
+            run(model)
         except Exception as exc:  # noqa: BLE001
-            return model, None, f"{type(exc).__name__}: {exc}"
-        result = {"choices": choices, "scores": {k: v["score"] for k, v in votes.items()}}
-        if opts.store is not None:
-            with lock:
-                stored[sig] = result
-                tmp = Path(opts.store).with_suffix(".tmp")
+            return f"{model} ({type(exc).__name__}: {exc})"
+        return None
+
+    if opts.workers > 1 and len(models) > 1:
+        with ThreadPoolExecutor(max_workers=len(models)) as ex:
+            outcomes = list(ex.map(one, models))
+    else:
+        outcomes = [one(model) for model in models]
+    failed = [error for error in outcomes if error]
+    if failed:
+        hint = (f" Finished stages are kept in {opts.store.name}, run the same command again to resume."
+                if opts.store is not None else " Pass --cache FILE to keep finished stages for a rerun.")
+        raise L10nError("calibration failed for " + ", ".join(failed) + "." + hint)
+
+
+def _jury_gate(results: dict[str, dict[str, Any]], native_side: dict[str, str], minimum: float) -> tuple[dict[str, Any], set[str]]:
+    """Every distinct model judges the same pairs, so pooled accuracy is their unweighted mean."""
+    correct = 0
+    disagreements = set()
+    for key, side in native_side.items():
+        hits = sum(seat["choices"][key] == side for seat in results.values())
+        correct += hits
+        if hits == 0:
+            disagreements.add(key)
+    comparisons = len(native_side) * len(results)
+    if not comparisons:
+        raise L10nError("calibration requires at least one pair and one jury model")
+    mean = correct / comparisons
+    return {"pairwise_min": minimum, "pairwise_mean": mean, "correct": correct, "comparisons": comparisons,
+            "models": len(results), "passed": mean >= minimum}, disagreements
+
+
+def _calibrate_models(
+    router: Any, locale: str, seats: dict[str, tuple[str, Any]], pw: Sequence[dict[str, Any]],
+    entries: Sequence[dict[str, Any]], opts: CriticEvalOptions, native_side: dict[str, str],
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any], set[str], dict[str, Any]]:
+    stored = _load_stored_map(opts.store)
+    signatures = {model: _seat_signature(model, tier, opts.system_prompt, pw, entries, router.dry_run)
+                  for model, (tier, _) in seats.items()}
+    results = {model: stored.get(sig, {}) for model, sig in signatures.items()}
+    lock = threading.Lock()
+    kwargs = {"system": opts.system_prompt, "workers": opts.workers, "memo": opts.memo}
+    wire_pairs, pair_keys = opaque_items(pw, "id", "p")
+    wire_entries, score_keys = opaque_items(entries, "key", "s")
+    swapped, swap_keys = reverse_sample(pw, opts.position_sample, opts.seed)
+    swap_field = "reversed/" + hashlib.sha256(json.dumps(list(swap_keys.values())).encode()).hexdigest()
+
+    def save(model: str, field: str, value: dict[str, Any]) -> None:
+        with lock:
+            results[model][field] = value
+            if opts.store is not None:
+                stored[signatures[model]] = results[model]
+                tmp = opts.store.with_suffix(".tmp")
                 tmp.parent.mkdir(parents=True, exist_ok=True)
                 tmp.write_text(json.dumps(stored, ensure_ascii=False) + "\n", encoding="utf-8")
                 tmp.replace(opts.store)
-        return model, result, None
 
-    if int(opts.workers) > 1 and len(todo) > 1:
-        with ThreadPoolExecutor(max_workers=len(todo)) as ex:
-            outcomes = list(ex.map(one, todo))
-    else:
-        outcomes = [one(it) for it in todo]
-    failed = [(m, err) for m, _r, err in outcomes if err]
-    if failed:
-        hint = (f" Finished models are kept in {Path(opts.store).name}, run the same command again to resume."
-                if opts.store is not None else " Pass --cache FILE to keep finished models for a rerun.")
-        raise L10nError("calibration failed for " + ", ".join(m for m, _ in failed) + f" ({failed[0][1]})." + hint)
-    return {m: res for m, res, _err in outcomes if res is not None}
+    def compare(model: str, reverse: bool = False) -> None:
+        tier, member = seats[model]
+        try:
+            provider = router.for_model(member.alias, tier, task_role="pairwise") if hasattr(router, "for_model") else member.provider
+        except TypeError:
+            provider = member.provider
+        items, keys = (swapped, swap_keys) if reverse else (wire_pairs, pair_keys)
+        choices = (opts.pairwise_fn or pairwise_choices)(provider, items, locale, **kwargs)
+        save(model, swap_field if reverse else "choices", {key: choices[alias] for alias, key in keys.items()})
+
+    def score(model: str) -> None:
+        tier, member = seats[model]
+        votes = (opts.score_fn or score_entries)(member.provider, wire_entries, locale, tier=tier, **kwargs)
+        save(model, "scores", {key: votes[alias]["score"] for alias, key in score_keys.items()})
+
+    _run_stage([model for model in seats if "choices" not in results[model]], compare, opts)
+    gate, disagreements = _jury_gate(results, native_side, opts.pairwise_min)
+    if gate["passed"]:
+        _run_stage([model for model in seats if "scores" not in results[model]], score, opts)
+    if swapped:
+        _run_stage([m for m in seats if swap_field not in results[m]], lambda m: compare(m, True), opts)
+    diagnostics = {m: order_diagnostic(r["choices"], r[swap_field], native_side)
+                   for m, r in results.items()} if swapped else {}
+    return results, gate, disagreements, diagnostics
 
 
 def _member_metrics(
@@ -216,25 +244,11 @@ def _member_metrics(
     return members
 
 
-def _kappa_summary(members: Sequence[dict[str, Any]], cache: dict[str, dict[str, Any]], keys: Sequence[str]) -> tuple[float | None, float | None]:
-    inter: list[float] = []
-    intra: list[float] = []
-    for x, y in combinations(members, 2):
-        if x["model"] == y["model"]:
-            continue
-        k = weighted_kappa([cache[x["model"]]["scores"][e] for e in keys], [cache[y["model"]]["scores"][e] for e in keys])
-        if k is None:
-            continue
-        if x["family"] != y["family"] and x["tier"] == y["tier"]:
-            inter.append(k)
-        elif x["family"] == y["family"]:
-            intra.append(k)
-    return _mean(inter), _mean(intra)
-
-
 def run_critic_evaluation(router: Any, locale: str, tiers: Sequence[str], opts: CriticEvalOptions) -> dict[str, Any]:
     """Run blind calibration across distinct jury models and compute agreement gates."""
     pw, native_side, entries, meta = build_items(opts.pairs, opts.seed, include_unknown=opts.include_unknown)
+    if len(native_side) != len(pw) or opts.position_sample < 0:
+        raise L10nError("calibration requires unique pair keys and a nonnegative position sample")
     context_lines = 0
     ctx = opts.context
     if ctx is not None and ctx.text:
@@ -247,19 +261,23 @@ def run_critic_evaluation(router: Any, locale: str, tiers: Sequence[str], opts: 
     for tier in tiers:
         for m in router.jury(tier):
             unique.setdefault(m.model, (tier, m))
-    cache = _calibrate_models(router, locale, list(unique.items()), pw, entries, opts)
-    members = _member_metrics(tiers, router, cache, native_side, meta, opts.pairs)
-    inter_k, intra_k = _kappa_summary(members, cache, sorted(meta))
-    gate_passed = all(m["pairwise_accuracy"] >= opts.pairwise_min for m in members)
+    cache, gate, disagreements, position = _calibrate_models(router, locale, unique, pw, entries, opts, native_side)
+    passed = gate["passed"]
+    members = _member_metrics(tiers, router, cache, native_side, meta if passed else {}, opts.pairs)
     secondary = all(
         (m["native_mean"] or 0) > NATIVE_MEAN_MIN and (m["robot_mean"] if m["robot_mean"] is not None else 5) < ROBOT_MEAN_MAX
         for m in members
-    )
+    ) if passed else None
     return {
-        "locale": locale, "langpack_version": opts.langpack_version, "warmup": opts.warmup and opts.warmup_lines > 0,
+        "locale": locale, "dry_run": router.dry_run, "langpack_version": opts.langpack_version, "warmup": opts.warmup and opts.warmup_lines > 0,
         "warmup_lines": opts.warmup_lines, "shots": len(opts.shots_pairs), "seed": opts.seed, "members": members,
         "context_map": ctx.source if ctx is not None and ctx.text else None, "context_lines": context_lines,
-        "inter_family_kappa": inter_k, "intra_family_kappa": intra_k,
-        "gate": {"pairwise_min": opts.pairwise_min, "passed": gate_passed},
-        "secondary": {"native_mean_min": NATIVE_MEAN_MIN, "robot_mean_max": ROBOT_MEAN_MAX, "passed": secondary},
+        **agreement_summary(members, cache, sorted(meta) if passed else ()),
+        "protocol": PROTOCOL, "position_check": position,
+        "gate": gate,
+        "unanimous_disagreements": [
+            {"key": p["key"], "native": p["native"], "robot": p["robot"], "context": item.get("context", {})}
+            for p, item in zip(opts.pairs, pw, strict=True) if p["key"] in disagreements
+        ],
+        "secondary": {"native_mean_min": NATIVE_MEAN_MIN, "robot_mean_max": ROBOT_MEAN_MAX, "passed": secondary, "skipped": not passed},
     }

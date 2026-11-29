@@ -152,7 +152,7 @@ def main() -> int:
         doc["verdicts"], sources, locale, router, pass2_system=pass2_system, pick_system=pick_system, n=args.candidates,
         seed=args.seed, ph_style=args.placeholder_style, tag_style=args.tag_style, statuses=statuses,
         source_file=str(doc.get("source_file") or Path(args.source_table).name), workers=args.workers,
-        context=load_context(Path(args.context_map), locale) if args.context_map else None,
+        context=load_context(Path(args.context_map), locale, [v["key"] for v in doc["verdicts"] if v.get("status") in statuses]) if args.context_map else None,
         memo=BatchMemo(Path(args.cache)) if args.cache else None,
         tiered=args.tiered, unanimous_skip_recheck=args.skip_unanimous_recheck,
     )

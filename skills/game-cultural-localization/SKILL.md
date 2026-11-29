@@ -23,6 +23,8 @@ Every run starts with a **context map** of the game (`context-cartographer` on C
 Keep your context window lean. Read the methodology and the ledger guide when you orchestrate a locale, and load **only** the playbook of the active target locale.
 
 ### Context Map (always first)
+
+The cartographer derives three reusable neutral summaries from the master. Use narrow for a confirmed single use, medium for dependencies within a feature and broad for cross-system meaning, lore or uncertain usage. The runner selects the highest level required by the submitted keys. Line notes and writer-only locale decisions still apply at every level. See the selection examples in [the cartographer protocol](../../agents/context-cartographer.md).
 * [agents/context-cartographer.md](../../agents/context-cartographer.md) orchestrates the context map on Claude Opus (role `context_orchestrator`), splits the game among [agents/context-scout.md](../../agents/context-scout.md) agents on Claude Sonnet (role `context_agent`), asks the user whenever something stays unclear and writes `CONTEXT_MAP.md` for every later step.
 * [build_context_map.py](./scripts/build_context_map.py) `--scan` gives the agents the facts. For every key of a Unity project the prefabs, scenes and data assets that use it (prefab overrides included), the object's hierarchy path, the class and field, and the code lines that show it, with a flag where the code glues the text to something else. A heuristic use trace follows every text the code loads into a variable to the lines that read it, across files for static fields, with the method, the conditions that trigger each line and the text glued on, and flags `loaded_not_shown` keys whose text the game never shows. `--slices` writes every scout's input from the project's own string tables and `--check-slices` checks that the scout reports cover every key once.
 
@@ -49,7 +51,8 @@ Model access goes through [providers/](./scripts/providers/) and [providers.conf
 * [warmup_loader.py](./scripts/warmup_loader.py) picks a seeded, register aware warm-up sample of 30 to 50 native lines.
 * [build_contrastive_set.py](./scripts/build_contrastive_set.py) builds native, robot and unknown line pairs from the studio's professional reference.
 * [roundtrip_check.py](./scripts/roundtrip_check.py) runs the back-translation calque test on long dialogue and calibrates its threshold.
-* [eval_critic.py](./scripts/eval_critic.py) calibrates every juror on the contrastive set (pairwise gate 0.85, kappa, warm-up on and off).
+* [eval_critic.py](./scripts/eval_critic.py) compares each distinct jury model against the contrastive set. Mean pairwise accuracy of at least 0.85 enables absolute scoring and kappa.
+* [review_decisions.py](./scripts/review_decisions.py) freezes a screen cohort for two independent human reviewers and measures errors in production jury routing.
 * [jury.py](./scripts/jury.py) runs the J1, J2, J3 mixed-family jury with the agreement rule and budget caps, [deliberate.py](./scripts/deliberate.py) runs the anonymous J3 deliberation round.
 * [tm.py](./scripts/tm.py) is the SQLite translation memory with n-gram neighbours for Pass 1 RAG and the jury evidence.
 * [pass2_rewrite.py](./scripts/pass2_rewrite.py) writes three Pass 2 candidates, lets J1 pick one blind and validates it.

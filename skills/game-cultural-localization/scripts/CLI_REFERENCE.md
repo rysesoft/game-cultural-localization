@@ -1,4 +1,4 @@
-# CLI Reference. game-cultural-localization scripts (v3.4.2)
+# CLI Reference. game-cultural-localization scripts (v3.5.0)
 
 All tools live in `skills/game-cultural-localization/scripts/`, need **Python 3.15 with the standard
 library only**, run on Windows, macOS and Linux, force UTF-8 console output and share one
@@ -313,6 +313,12 @@ Slice inputs. A list of rows `{key, table, <source locale>, <target locale>, cat
 
 Exit codes. 0 written, or every key covered. 1 findings, keys of `--keys-from` without a usage, tables no slice claims, a locale table that was not found, or keys a scout report misses, repeats or invents. 2 usage or input error (not a Unity project, no string table, `--out` inside the project, a bad slice file, no slice inputs to check).
 
+### Context summaries and selection
+
+After preparing the master map, the cartographer writes `CONTEXT_MAP.narrow.md`, `CONTEXT_MAP.medium.md` and `CONTEXT_MAP.broad.md` beside it. Each is a neutral English summary, shared by writers and jurors. The per-key writer and jury notes stay in `line_notes.json` and `line_notes.jury.json`. Only writers receive the locale appendix from the master folder.
+
+Set `context_level` in each writer note to `narrow`, `medium` or `broad`. With `--context-map path/to/CONTEXT_MAP.md`, the jury pipeline selects one summary for the job using the highest level of its keys. Missing or unrecognised levels use broad. A project without summaries uses its original map. Pass a named summary path to select that view explicitly. The selected filename appears in the pipeline log and jury verdict. Selection makes no model call. The master `--check-leak` audit includes each available summary.
+
 ## build_language_pack.py (language asset pack with a five-layer filter)
 
 ```
@@ -431,14 +437,15 @@ Exit codes. Check mode 0 no suspect, 1 at least one line at or above the thresho
 ## eval_critic.py (jury calibration on the contrastive set)
 
 ```
-python eval_critic.py ../langpack/tr-TR/contrastive.json --locale tr-TR [--tiers J1,J2,J3] [--compare-warmup] [--update-trust-card] [--dry-run]
+python eval_critic.py loc_work/reference/contrastive.json --locale tr-TR --dry-run --json
+python eval_critic.py loc_work/reference/contrastive.json --locale tr-TR --langpack-dir loc_work/langpack --update-trust-card
 ```
 
-Measures every jury member against the contrastive set. Each model is called once, even when it sits in two tiers.
+Each distinct model compares the same pairs. A model shared by two tiers contributes once to the arithmetic mean. The gate uses the unrounded results. Individual member strengths on short and long lines remain visible. If the jury mean falls below the threshold, the run finishes before any absolute scoring calls.
 
 | Measure | How | Target |
 |---|---|---|
-| Pairwise accuracy (primary) | the member sees native and robot lines of one pair blind, side order seeded at random, and picks the more natural one | 0.85 or more for every member (phase A gate) |
+| Pairwise accuracy (primary) | each member sees both lines blind, in seeded random order, and picks the more natural one | mean accuracy of at least 0.85 across the distinct models selected for the run |
 | Absolute means (secondary) | 1 to 5 scores for native, robot and unknown lines in seeded order | native above 4.5, robot below 3 |
 | Unknown distribution (observation) | score histogram of the raw strong-model lines | none |
 | Kappa | quadratic weighted Cohen's kappa between members of different families in one tier (`inter_family_kappa`) and between models of one family across tiers (`intra_family_kappa`) | none |
@@ -456,18 +463,40 @@ The system prompt is `prompts/critic.<locale>.md` with a seeded warm-up sample f
 | `--warmup-count` | warm-up lines, default 40 |
 | `--shots` | held out few-shot pairs, default 6 |
 | `--limit` / `--seed` | seeded subset of the remaining pairs, seed for side order, subsets and warm-up (default 1234) |
-| `--pairwise-min` | gate, default 0.85 |
+| `--pairwise-min` | minimum jury mean from 0 to 1 inclusive, default 0.85 |
+| `--position-sample N` | repeat up to N of the same pairs with A and B swapped, default 0. Adds one comparison per sampled pair and distinct model. The primary gate uses only the original votes |
 | `--workers` | batches in flight per model, default 4. Above 1 every distinct model is calibrated in its own thread. The report is the same for every value, only the wall clock changes. A live full run with 8 models drops from hours to minutes |
 | `--keep-mixed-robots` | keep pairs whose literal line left three or more English words of its source untranslated. By default they are left out and counted (`dropped_mixed_robots`), any reader spots such a line and it measures no native ear. The report gives every member's accuracy on short labels (three English words or fewer, `pairwise_short`) and on longer lines (`pairwise_long`) apart, short labels often read the same either way |
 | `--include-unknown` | score raw strong model `unknown` lines during calibration too (off by default to save calibration calls) |
 | `--cache` | JSON file that keeps the answers of every finished model under a signature of model, tier, prompt and items. When one model fails the others are kept and the run stops with a hint, the same command then only calls the missing models. Every finished batch is also kept in `<cache stem>.batches.json` next to it, so a model stopped halfway by a rate limit or a provider queue resumes at the batch where it stopped. Keep both out of the shipped pack, for example in `loc_work/` |
 | `--context-map` | `CONTEXT_MAP.md` of the game. The map joins the critic prompt and every pair and entry gets the neutral fields of its line note from `line_notes.json` next to the map (screen, element, player action, inserted text, room, speaker, listener, register). The locale appendix `CONTEXT_MAP.<locale>.md` is never read here, it holds the studio's own choices and would hand the jurors the answer key. The report and the trust card name the map and count the pairs with line context |
-| `--update-trust-card` | store the result under `calibration` in `langpack/<locale>/trust_card.json` |
+| `--update-trust-card` | store a live evaluation of J1, J2 and J3 at the fixed 0.85 threshold under `calibration` in the existing trust card. A partial selection, a different threshold or `--dry-run` exits with usage error 2 before evaluation |
 | `--providers-config`, `--dry-run`, `--fake-scenario`, `--budget-log` | model access |
 
-Report (B3.6). `{locale, langpack_version, warmup, members[{tier, family, model, pairwise_accuracy, native_mean, robot_mean, unknown_mean, n}], inter_family_kappa, intra_family_kappa, gate{pairwise_min, passed}, secondary}`. With `--compare-warmup` the report holds `with_warmup`, `without_warmup` and `delta_pairwise`, and the gate is the one with warm-up.
+The report includes member accuracies and `gate{pairwise_min, pairwise_mean, correct, comparisons, models, passed}`. `unanimous_disagreements` lists each pair where every model picked the alternative, with its key, both target texts and the neutral line context for human review. These rows appear only in the evaluation report. When the gate fails, `secondary.skipped` is true and score means, kappa and `secondary.passed` are null.
 
-Exit codes. 0 every member reached the gate. 1 at least one member is below it. 2 usage or input error.
+With `--compare-warmup` each variant goes through its own gate and the warm-up variant sets the exit code. Model and batch cache keys include the evaluation mode. Cached comparisons can be reused on a later run with a different threshold. Existing full results with matching signatures supply both stages.
+
+Exit codes. 0 the jury mean reached the gate. 1 the jury mean fell below it. 2 usage or input error.
+
+Calibration sends opaque identifiers for comparisons and absolute scores after joining neutral context. Score identifiers follow the shuffled presentation order. The local report retains original keys. The new protocol starts fresh seat and batch caches. `position_check` reports paired preference consistency, correct selections in each order and how often a model chose the same letter twice. These are descriptive counts and include ordinary model variability.
+
+Agreement summaries give exact score agreement and the number of defined kappas among the eligible model pairs. Identical constant ratings have perfect exact agreement and undefined kappa. JSON uses `null` for undefined values.
+
+## review_decisions.py (independent human validation)
+
+Freeze the production routing policy, the inventory of development screens and the evaluation cohort before opening the human ratings. Include short and long sources. Use one row per actual jury candidate, join its status to the exact target version the jury saw and give each candidate a unique key. Experts can accept multiple translations for the same source.
+
+```bash
+python review_decisions.py prepare cohort.json loc_work/review --seed 1234
+python review_decisions.py score loc_work/review/private.json loc_work/review/reviewer-A/review.json loc_work/review/reviewer-B/review.json
+```
+
+The cohort is a JSON object with `locale`, `design`, `development_screens` and `rows`. Each row holds `key`, `source`, `target`, neutral `context`, game qualified `screen`, jury `status` and optionally a local `screenshot` path relative to the cohort file. A `holdout` requires a screenshot for every case and rejects screens in the supplied development inventory. Its independence depends on the completeness of that inventory. Use `pilot` for previously seen material. Keep development and other testing material from the same screen under the same identifier.
+
+Give each reviewer only their own folder. Packets use neutral identifiers and contain reading instructions, source, target, context and any supplied images. Each reviewer enters a distinct identifier and rates `meaning` and `naturalness` independently as `pass`, `fail` or `unclear`. Each can reject a candidate on either dimension. Two passes are required for one reviewer to accept a candidate. Score requires both complete packets from the frozen study.
+
+The JSON report divides accepted bad candidates by all jointly rejected candidates and valid candidates sent to the default Pass 2 route by all jointly accepted candidates. The default route includes `rewrite_light`, `rewrite`, `critical` and `unresolved`. Counts are available by status and by English source length, split at three words. The report gives exact agreement for each dimension and counts inconclusive cases separately. Empty denominators yield `null`. These metrics describe jury routing at the assessed stage. Exit 0 means clean, 1 means a routing error or inconclusive case and 2 means invalid input.
 
 ## budget_report.py (tokens, calls, latency, cost and projection)
 

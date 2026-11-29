@@ -148,7 +148,8 @@ class LocalizationPipelineBuilder:
     ) -> _PromptBundle:
         regs = sorted({self._h.register_of(r) for r in rows}) or ["ui"]
         pass1_system = self._build_pass1_system(locale, pack_dir, regs, state, opts)
-        wctx, bctx = self._h.load_context_views(Path(opts.context_map), locale) if opts.context_map is not None else (None, None)
+        wctx, bctx = (self._h.load_context_views(Path(opts.context_map), locale, [row.key for row in rows])
+                      if opts.context_map is not None else (None, None))
         if wctx is not None:
             pass1_system = wctx.build_system(pass1_system)
             state.say(f"Phase 0: context map {wctx.source_name}, line notes for {getattr(wctx, 'note_count', 0)} keys" + (", " + locale + " appendix" if wctx.has_appendix else ""))

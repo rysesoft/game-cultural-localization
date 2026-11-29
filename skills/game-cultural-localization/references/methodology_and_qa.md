@@ -106,7 +106,7 @@ python scripts/report_changes.py verdicts_<locale>_<batch>.json --locale <locale
 
 `python scripts/orchestrator_stub.py --live --locale <locale> --input <table> --workdir <dir> --context-map loc_work/context/CONTEXT_MAP.md` chains Phase 0 to 3 with these steps.
 
-`--context-map` hands the map of step 0 to every model call. The map joins the system prompt, where the prompt cache keeps it cheap from the second batch on, and every line carries its own note from `line_notes.json`. Jurors and blind pickers read the neutral fields only (screen, element, player action, inserted text, room, speaker, listener, register). Pass 1 and Pass 2 also read the scout notes and the locale appendix `CONTEXT_MAP.<locale>.md` with the choices of an existing translation. Jurors never read that appendix, it would hand a calibration its answer key. `eval_critic.py --context-map` calibrates the jury the same way.
+During Phase 0 the cartographer writes three neutral summaries and records the minimum required level per key in `line_notes.json`. Choose the widest required level across the job. Return unresolved meaning to the cartographer for verification against the master. `--context-map` hands the selected view of step 0 to every model call. The map joins the system prompt, where the prompt cache keeps it cheap from the second batch on, and every line carries its own note from `line_notes.json`. Jurors and blind pickers read the neutral fields only (screen, element, player action, inserted text, room, speaker, listener, register). Pass 1 and Pass 2 also read the scout notes and the locale appendix `CONTEXT_MAP.<locale>.md` with the choices of an existing translation. Jurors never read that appendix, it would hand a calibration its answer key. `eval_critic.py --context-map` calibrates the jury the same way.
 
 ### Tiers and agreement
 
@@ -145,7 +145,7 @@ The `pass2` model writes three candidates for every flagged line. The three J1 m
 | Warm up the ear | `warmup_loader.py` | 30 to 50 seeded native lines of the right register in every prompt |
 | Build contrastive pairs | `build_contrastive_set.py` | professional native line, deliberately literal robot line and raw strong model lines |
 | Calibrate the back-translation test | `roundtrip_check.py --calibrate` | the calque threshold of the locale |
-| Calibrate the jurors | `eval_critic.py` | pairwise accuracy per member (gate 0.85), score means, kappa, warm-up effect |
+| Calibrate the jurors | `eval_critic.py` | mean pairwise accuracy across distinct models (gate 0.85), individual accuracies and unanimous disagreements, then score means and kappa on a pass |
 | Watch the cost | `budget_report.py` | tokens, calls and cost per role and model, projection to a full project |
 
 `bundle` class lines (permissive licenses, the studio's own translations) may ship with the plugin. `local` class lines (copyleft games, translation memories) stay in the gitignored `langpack/<locale>/local/` folder and never leave the machine. OpenSubtitles is not used.

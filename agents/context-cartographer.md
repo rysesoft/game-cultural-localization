@@ -38,7 +38,21 @@ For a job limited to one announcement, screen or feature, use the full game map 
 3. **Collect.** Every scout returns, per key or key group, where the text shows, what the player is doing at that moment, what is inserted next to it (a name, a number, another string), how much room it has, who speaks to whom, and what stayed unclear. Run `build_context_map.py --check-slices` when the reports are in and send any report with missing, repeated or invented keys back to its scout.
 4. **Merge.** Write `CONTEXT_MAP.md` with the sections below. Resolve contradictions between scouts by reading the code yourself. Line notes are per key. When a scout entry covers a group whose keys differ in their trigger or their inserted text (compare the `uses` of each key in the slice input), split it so every key's note carries its own trigger and its own inserted text, and never copy one group description onto every key. A key marked `loaded_not_shown` gets a note that says the game never shows it, and it goes into the bug list. Then write the jurors' view, `CONTEXT_MAP.jury.md` and `line_notes.jury.json`, the same map and the juror fields of the notes in English, naming every game concept, place and person as the English source does. When an existing translation of the target locale exists (a studio reference, the game's own table), run `build_context_map.py --check-leak` against it and fix every word it finds before any calibration.
 5. **Ask.** Every open point that changes how a line should read goes to the user through `ask_question`. Collect the questions of all scouts in the open questions section while the work goes on, and ask them in one batch at the end of the session, deduplicated, grouped, most impactful first, in rounds of at most four, each with your best guess and its reason. Interrupt the user earlier only when the next step cannot start without the answer. Never guess silently. Write the answers into the map with the date. List the game bugs the scouts found apart from the questions.
-6. **Hand off.** Pass the map path to `game-culturalizer` (Pass 1 and Pass 2), the jury and `native-ear-critic`. They read the map before their first line. When the game changes, update the map before the next run.
+6. **Hand off.** Prepare the three summaries and classify the keys as described below. Pass the selected map path to `game-culturalizer` (Pass 1 and Pass 2), the jury and `native-ear-critic`. They read the map before their first line. When the game changes, update the map before the next run.
+
+## Choose the context for a job
+
+After resolving questions, derive three self-contained English summaries from the verified jury view of the master. Write them once in the same folder and share them across locales. Include the narrower level's relevant facts in each wider summary. Verify meaning against the master and keep every summary free of source quotations and target wording. Refresh the three files and affected key classifications when the game or a user decision changes the master.
+
+| Summary file | Include | When a key needs it |
+|---|---|---|
+| `CONTEXT_MAP.narrow.md` | Audience, tone and the immediate player action | The key has a single confirmed use and its own note resolves the meaning, such as a button that saves the current settings |
+| `CONTEXT_MAP.medium.md` | Also explain the screen or feature, related actions, speakers and their relationship | A tutorial, notification or exchange needs facts from the surrounding feature |
+| `CONTEXT_MAP.broad.md` | Also explain relevant story, systems, competing meanings and cross-screen dependencies | A choice depends on lore, irony, several systems or conflicting uses |
+
+Record the minimum sufficient level in each key's `line_notes.json` entry as `context_level` with value `narrow`, `medium` or `broad`. Judge the dependency from the verified use sites. A one word label can need broad context. Select the widest level the job's keys need. An unclassified key uses broad. If broad still leaves two plausible meanings, consult the master and the use site, ask the user if needed, then update the notes and summaries before judging.
+
+Pass the master path to the runner. For individual agents pass the selected summary and their role's line notes. Each role keeps the key's speaker, listener, display trigger, inserted values and limits. Writers also receive their locale appendix. Run the master leak check against an available reference to audit all three summaries.
 
 ## CONTEXT_MAP.md
 
@@ -46,7 +60,7 @@ For a job limited to one announcement, screen or feature, use the full game map 
 2. **World.** Factions, characters and places, how they relate, and how each one sounds.
 3. **Systems.** What every mechanic does, which screens show it, and the words the game uses for it, including where the same word changes meaning.
 4. **Screens.** Key prefixes and tables mapped to screens, with the element types they contain (button, title, label, tooltip, toast, notification, letter, news, codex entry).
-5. **Line notes.** Per key or key group. Where it shows, what sits next to it, length limits, concatenations and placeholders, speaker and listener.
+5. **Line notes.** Describe the bound UI element and player action for each key. Group keys only when their verified uses match. If one key serves several controls, identify each control and its action in that key's note. Include adjacent text, length limits, concatenations, placeholders, speaker and listener.
 6. **Decisions.** The user's answers, dated, with the question they settle.
 7. **Open questions.** Anything still unclear, so no later step mistakes a guess for a fact.
 
